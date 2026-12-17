@@ -4,6 +4,18 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.23.0 — 2026-12-17
+
+- Klassisch is removed; the parts always look like the style "Glas". `CameraPage` is always the immersive page
+  (`data-nvr-appearance="immersive"`, the tabs and the clip bar's edges as segments), `Hero` is always the status
+  board (`.nvr-tafel`), `AppearanceSection` has no style row and no theme cards any more (Glas has one neutral palette;
+  glass strength, "reduce transparency", light/dark, language and the accent stay, all as the Glas segment).
+- The old props still type-check and are ignored: `CameraPage appearance`, `Hero appearance`, `AppearanceSection`
+  `theme`/`onTheme`/`uiStyle`/`onUiStyle` (marked deprecated). `ThemeSwatch` (the theme cards) is gone, as are the
+  rules only Klassisch rendered (`.nvr-hero*`, `.nvr-seg*`, `.nvr-swatch*` in `ui.css`) and the test that froze
+  Klassisch's markup (`classic-markup`). The host still sets `data-style="glas"` through `applyAppearance`
+  (unchanged), which `ui/glas.css` keys on.
+
 ## 0.22.2 — 2026-11-28
 
 - Recorded playback over the relay starts at the position that was asked for. A new session (an event opened from the

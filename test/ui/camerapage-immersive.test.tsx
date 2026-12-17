@@ -145,14 +145,11 @@ afterEach(() => {
 });
 
 describe('CameraPage appearance', () => {
-  it('default: exactly the markup of 0.17.1', async () => {
-    const fixture = FIXTURE();
+  it('always immersive (0.23.0): without the prop and with the old default too', async () => {
     for (const props of [{}, { appearance: 'default' }]) {
       const { div, root } = await render(page(props));
-      expect(markup(div)).toBe(fixture);
-      // also after switching tabs: nothing new appears
-      await act(async () => (div.querySelectorAll('.nvr-tabs button')[1] as HTMLButtonElement).click());
-      expect(div.querySelector('.nvr-tabs')!.hasAttribute('data-active')).toBe(false);
+      expect(div.querySelector('.nvr-cam')!.getAttribute('data-nvr-appearance')).toBe('immersive');
+      expect(div.querySelector('.nvr-tabs')!.getAttribute('data-active')).toBe('tl');
       root.unmount();
     }
   });
@@ -198,7 +195,7 @@ describe('CameraPage appearance', () => {
     root.unmount();
   });
 
-  it('clip mode: the edges as a segment only on the immersive page (0.19.0), its lens knows the edge before', async () => {
+  it('clip mode: the edges as a segment (0.19.0), its lens knows the edge before', async () => {
     // a plugin with the clip export
     const getJson = client.getJson;
     client.getJson = () => Promise.resolve({ clips: [], events: [], motion: [], features: ['export'] });
@@ -209,11 +206,6 @@ describe('CameraPage appearance', () => {
         await act(async () => download.click());
         expect(div.querySelector('.nvr-clipbar')).not.toBeNull();
         const seg = div.querySelector('.nvr-clipbar__row > .nvr-clipbar__edges');
-        if (appearance === 'default') {
-          expect(seg).toBeNull();
-          root.unmount();
-          continue;
-        }
         expect(seg).not.toBeNull();
         expect(seg!.hasAttribute('data-edge')).toBe(false);
         const chips = () => seg!.querySelectorAll<HTMLButtonElement>('.nvr-clipchip');

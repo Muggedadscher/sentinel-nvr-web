@@ -14,6 +14,9 @@
  * rendered only when the host passes AppearanceSection's style props.
  * 0.22.1 changed a default rule on purpose: the camera tile's picture box isolates (`.nvr-camtile__pic`, the next
  * snapshot loads under the shown one, SnapshotImage).
+ * 0.23.0 removed Klassisch: the page is always immersive, and the rules only Klassisch rendered (theme cards, classic
+ * hero, classic segment) left the first part. That part is now the base the immersive rules sit on; the check stays,
+ * so the immersive rules keep their scope.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -22,8 +25,8 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 46583;
-const DEFAULT_SHA256 = '080c4ccbf84640625fef146ab671bd8b94fff59338cd83c2e1d8b6423b4b82c0';
+const DEFAULT_BYTES = 43400;
+const DEFAULT_SHA256 = 'c08bd30c1e0aecf3b2a1e79659d2db19fc851f3373be145329dba67b550d9201';
 const SCOPE = "[data-nvr-appearance='immersive']";
 /** classes CameraTitle renders only with `live`/`at` */
 const NEW_PROP_CLASS = /^\.nvr-cam__(?:name|badge)(?:--[a-z]+)?(?![\w-])/;
@@ -230,10 +233,5 @@ describe('ui.css: the immersive appearance is an addition', () => {
     ).toHaveLength(1);
     const bg = `${S} .nvr-stage { background-color: red } ${S} .nvr-stage::before { background: red }`;
     expect(setting('nvr-stage', /background(?:-color|-image)?/, bg)).toHaveLength(1);
-  });
-
-  it('the badge classes do not occur in the default markup', () => {
-    const fixture = readFileSync(resolve('test/ui/fixtures/camerapage-default-0.17.1.html'), 'utf8');
-    expect(fixture).not.toMatch(/nvr-cam__(?:name|badge)/);
   });
 });

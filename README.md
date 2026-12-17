@@ -44,6 +44,7 @@ on older servers, but only get their full behaviour with the matching plugin ver
 | 0.20.x | any (start picture: plugin with `features: ["frame"]`, older plugins keep the detection frame) | event click: the still picture until the video runs is the first picture of the playback (`api/frame`), so the video no longer jumps back when it takes over; `PlayerController.posterEvent(ts, start?)`. 0.20.1: a jump into a gap of up to 2 s between two recordings plays the next one instead of "no recording" (`clipAt`, `GAP_SNAP_MS`); MSE fallback: the next segment is fetched only after the previous one is appended (sporadic decode error) — client only. 0.20.2: while scrubbing the playhead moves at the speed of the picture (`relay-pos` `v`, plugin from 19.10.2026; older plugins: the former rate interpolation). |
 | 0.21.x | any (client only) | the style "Glas": entry `@sentinel-nvr/web/glas`, `ui/glas.css`, the Glas overview parts (`GlassCameras`, `GlassEvents`, `GlassNvr`, `GlassSections`), `Hero appearance="glass"`, the style rows in `AppearanceSection`. Without them every part renders as in 0.20.x. |
 | 0.22.x | any (client only) | Glas: the settings section (`AppearanceSection`) as HAPulse's settings list, the choices as the Glas segment (`GlassSegment`, `.nvr-gl-seg`); "Auto" for the automatic language in every locale. 0.22.1: camera tiles change their snapshot without a flash (the next one loads under the shown one, `SnapshotImage`). 0.22.2: a new recorded session starts at the position asked for (the clock stands until the first frame; a first picture more than 1 s late jumps back to the start with `relay-seek` + `mark`, servers without markers lift the still by timer). |
+| 0.23.x | any (client only) | Klassisch removed: every part is Glas (`CameraPage` immersive, `Hero` the status board, `AppearanceSection` without style row and theme cards); the old props are ignored. |
 
 Lab note: Scrypted's WebRTC sink re-encodes (1280 px, 15 fps) for clients that are not Windows/macOS/iOS and report a
 screen below 1920 physical pixels, unless the source declares a width ≤ 1280. Plugin ≥ 1.2.0 declares it for recorded
@@ -108,10 +109,11 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
   same with section titles), `GlassCameras`, `GlassEvents`; a tile is the `button[data-nvr-camera]` with its picture
   box `.nvr-camtile__pic` as first child (a host's transition between tile and camera page finds it there); opening
   goes through `nav.openCamera(id)` (tile) or `nav.openCamera(id, at, ev)` (event). `Hero appearance="glass"` is the
-  status board (`.nvr-tafel`). `AppearanceSection` shows the style rows when the host passes `onUiStyle` (and in Glas
-  `onGlassStrength`, `onReduceTransparency`); in Glas a hint replaces the theme cards, the choices are the Glas segment
-  (`role="radiogroup"`, `.nvr-gl-seg`, choose with Space/Enter or a click) and `ui/glas.css` draws the rows as HAPulse's
-  settings list (0.22.0). Without these props every part renders the markup of 0.20.x (test `classic-markup`).
+  status board (`.nvr-tafel`). `AppearanceSection` shows the glass rows when the host passes `onGlassStrength`,
+  `onReduceTransparency`; the choices are the Glas segment (`role="radiogroup"`, `.nvr-gl-seg`, choose with Space/Enter
+  or a click) and `ui/glas.css` draws the rows as HAPulse's settings list (0.22.0). Since 0.23.0 Klassisch is removed:
+  every part renders as Glas whatever the props say (`appearance`, `uiStyle`, `onUiStyle`, `theme`, `onTheme` are
+  accepted and ignored); the host must apply the Glas values (`applyAppearance` with `uiStyle: 'glas'`).
 
 ## Develop
 

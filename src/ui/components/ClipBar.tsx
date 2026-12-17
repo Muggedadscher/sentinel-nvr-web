@@ -42,9 +42,6 @@ export interface ClipBarProps {
   /** tap on a chip: the edge to activate, null = none */
   onEdge: (edge: ClipEdge | null) => void;
   onClose: () => void;
-  /** the page's immersive appearance (0.19.0): the two chips sit in a segment (`.nvr-clipbar__edges`, `data-edge` =
-   *  the active one, `data-was` = the one before when there was one); without it the markup is that of 0.18.0 */
-  immersive?: boolean | undefined;
 }
 
 type Job =
@@ -482,17 +479,11 @@ export function ClipBar(p: ClipBarProps) {
   return (
     <div className="nvr-clipbar" role="group" aria-label={t('nvr.clip.download')}>
       <div className="nvr-clipbar__row">
-        {p.immersive ? (
-          <div className="nvr-clipbar__edges" data-edge={p.edge ?? undefined} data-was={edges.was ?? undefined}>
-            {chip('from')}
-            {chip('to')}
-          </div>
-        ) : (
-          <>
-            {chip('from')}
-            {chip('to')}
-          </>
-        )}
+        {/* the two chips sit in a segment (`data-edge` = the active one, `data-was` = the one before, if any) */}
+        <div className="nvr-clipbar__edges" data-edge={p.edge ?? undefined} data-was={edges.was ?? undefined}>
+          {chip('from')}
+          {chip('to')}
+        </div>
         <button
           type="button"
           className="nvr-iconbtn nvr-clipbar__close"
