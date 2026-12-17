@@ -157,10 +157,10 @@ describe('Hero', () => {
     storageOk: true,
   } as unknown as SentinelStats;
 
-  it('without the prop the classic hero', () => {
+  it('without the prop the tafel too (0.23.0: Klassisch removed)', () => {
     const { div, done } = render(<Hero cameras={[cam('1'), cam('2')]} stats={stats} />);
-    expect(div.querySelector('.nvr-hero')).not.toBeNull();
-    expect(div.querySelector('.nvr-tafel')).toBeNull();
+    expect(div.querySelector('.nvr-tafel')).not.toBeNull();
+    expect(div.querySelector('.nvr-hero')).toBeNull();
     done();
   });
 
@@ -209,21 +209,18 @@ describe('AppearanceSection: the style', () => {
   };
   const labels = (div: HTMLElement) => [...div.querySelectorAll('.nvr-set__label')].map((l) => l.textContent);
 
-  it('Klassisch: the style row above the rest, the theme cards stay', () => {
+  it('always Glas: no style row and no theme cards, also with the old props of Klassisch', () => {
     const onUiStyle = vi.fn();
     const { div, done } = render(<AppearanceSection {...base} uiStyle="classic" onUiStyle={onUiStyle} />);
-    expect(labels(div)[0]).toBe('nvr.settings.style');
-    expect(labels(div)).not.toContain('nvr.settings.glassStrength');
-    expect(div.querySelector('.nvr-swatches')).not.toBeNull();
-    const glas = [...div.querySelectorAll<HTMLButtonElement>('.nvr-seg__btn')].find(
-      (b) => b.textContent === 'nvr.settings.style.glas',
-    )!;
-    act(() => glas.click());
-    expect(onUiStyle).toHaveBeenCalledWith('glas');
+    expect(labels(div)).not.toContain('nvr.settings.style');
+    expect(labels(div)).not.toContain('nvr.settings.theme');
+    expect(div.querySelector('.nvr-swatches')).toBeNull();
+    expect(div.querySelector('.nvr-seg')).toBeNull();
+    expect(div.querySelectorAll('.nvr-gl-seg--settings[role="radiogroup"]')).toHaveLength(1); // light/dark/auto
     done();
   });
 
-  it('Glas: strength and reduce transparency, a hint instead of the theme cards, the accent stays', () => {
+  it('Glas: strength and reduce transparency first, no theme row, the accent stays', () => {
     const onGlassStrength = vi.fn();
     const onReduceTransparency = vi.fn();
     const { div, done } = render(
@@ -238,18 +235,18 @@ describe('AppearanceSection: the style', () => {
       />,
     );
     expect(labels(div).slice(0, 3)).toEqual([
-      'nvr.settings.style',
       'nvr.settings.glassStrength',
       'nvr.settings.reduceTransparency',
+      'nvr.settings.mode',
     ]);
     expect(div.querySelector('.nvr-swatches')).toBeNull();
-    expect(div.textContent).toContain('nvr.settings.theme.glasHint');
+    expect(div.textContent).not.toContain('nvr.settings.theme.glasHint');
     expect(div.querySelector('.nvr-accent__slider')).not.toBeNull();
     // Glas: every choice is the Glas segment (radios), no classic buttons
     expect(div.querySelector('.nvr-seg')).toBeNull();
-    expect(div.querySelectorAll('.nvr-gl-seg--settings[role="radiogroup"]')).toHaveLength(3);
+    expect(div.querySelectorAll('.nvr-gl-seg--settings[role="radiogroup"]')).toHaveLength(2);
     const active = [...div.querySelectorAll('.nvr-gl-seg__opt[aria-checked="true"]')].map((b) => b.textContent);
-    expect(active).toEqual(['nvr.settings.style.glas', 'nvr.settings.glassStrength.tinted', 'nvr.settings.mode.light']);
+    expect(active).toEqual(['nvr.settings.glassStrength.tinted', 'nvr.settings.mode.light']);
     act(() =>
       [...div.querySelectorAll<HTMLButtonElement>('.nvr-gl-seg__opt')]
         .find((b) => b.textContent === 'nvr.settings.glassStrength.opaque')!
@@ -277,22 +274,6 @@ describe('AppearanceSection: the style', () => {
     expect(document.activeElement).toBe(opts[2]);
     act(() => opts[2]!.click());
     expect(onMode).toHaveBeenCalledWith('auto');
-    done();
-  });
-
-  it('a switch of the style hands the focus to the new style’s control of the same choice', () => {
-    let style: 'classic' | 'glas' = 'classic';
-    const { div, done, rerender } = render(
-      <AppearanceSection {...base} uiStyle={style} onUiStyle={(v) => (style = v)} />,
-    );
-    const toGlas = div.querySelector<HTMLButtonElement>('.nvr-seg__btn[data-value="glas"]')!;
-    toGlas.focus();
-    act(() => toGlas.click());
-    expect(style).toBe('glas');
-    // the clicked button leaves the DOM with the rerender
-    rerender(<AppearanceSection {...base} uiStyle={style} onUiStyle={(v) => (style = v)} />);
-    expect(document.activeElement?.getAttribute('data-value')).toBe('glas');
-    expect(document.activeElement?.getAttribute('role')).toBe('radio');
     done();
   });
 });

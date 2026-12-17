@@ -117,7 +117,8 @@ export interface CameraPageProps {
    *  tabs as a segment (`data-nvr-appearance="immersive"` on the page; meant for dark tokens, the host scopes them).
    *  The host can style the floating parts through `--nvr-ctl-*`, `--nvr-float-*`, `--nvr-seg-*`, `--nvr-live-*`,
    *  `--nvr-shade-top`/`-bottom` and `--nvr-ease`/`--nvr-dur` (README).
-   *  Default `'default'`: the page as before. */
+   *  Since 0.23.0 (Klassisch removed) the page is always immersive; the prop is accepted and ignored.
+   *  @deprecated always `'immersive'` */
   appearance?: 'default' | 'immersive' | undefined;
   /** the host wraps the date picker in its own modal primitive */
   renderDatePicker: (req: DatePickerRequest) => ReactNode;
@@ -672,11 +673,10 @@ export function CameraPage(p: CameraPageProps) {
   // playback position for the host's links (state is re-emitted on every timeupdate, ~4×/s); live = no position
   const at = !ps.live && ps.playhead != null ? ps.playhead : undefined;
   const header = typeof p.header === 'function' ? p.header(at, { live: ps.live }) : p.header;
-  const immersive = p.appearance === 'immersive';
   const externalUrl = typeof p.externalUrl === 'function' ? p.externalUrl(at) : p.externalUrl;
 
   return (
-    <div className="nvr-cam" data-nvr-appearance={immersive ? 'immersive' : undefined}>
+    <div className="nvr-cam" data-nvr-appearance="immersive">
       {header}
       <div className={'nvr-cam__body' + (clip ? ' nvr-cam__body--clip' : '')} ref={body}>
         <div className="nvr-cam__left">
@@ -806,8 +806,8 @@ export function CameraPage(p: CameraPageProps) {
         </div>
 
         <aside className={'nvr-card nvr-cam__right' + (clip ? ' nvr-cam__right--clip' : '')}>
-          {/* the chosen tab for the immersive segment's lens (the default page keeps the markup of 0.17.1) */}
-          <div className="nvr-tabs" role="tablist" data-active={immersive ? tab : undefined}>
+          {/* the chosen tab for the segment's lens */}
+          <div className="nvr-tabs" role="tablist" data-active={tab}>
             <button
               type="button"
               role="tab"
@@ -886,7 +886,6 @@ export function CameraPage(p: CameraPageProps) {
               clips={merged.clips}
               onEdge={activateEdge}
               onClose={closeClip}
-              immersive={immersive}
             />
           )}
           {!clip && (

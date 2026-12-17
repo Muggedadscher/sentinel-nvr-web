@@ -61,7 +61,7 @@ describe('overview counts in the UI language', () => {
       ['en', '48,210'],
     ] as const) {
       const { div, done } = render(<Hero cameras={[cam]} stats={stats} />, lang);
-      expect(div.querySelector('.nvr-hero__primary-value')?.textContent).toBe(want);
+      expect(div.querySelector('[data-tafel="events"] .nvr-tafel__value')?.textContent).toBe(want);
       done();
     }
   });

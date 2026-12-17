@@ -74,11 +74,9 @@ commits go into `.git-blame-ignore-revs`.
 - Every rule of `glas.css` sits under `:root[data-style='glas']`, no hex, no `@layer`, `!important` only under reduced
   motion, a tint on `:hover` only under `@media (hover: hover)`, keyframes `g-*`, only the package's classes (and the
   host's `nvr-overview`). `test/ui/glas-css.test.ts` guards this; `ui.css` styles no Glas-only class.
-- **Glas only (decided 2026-12-17):** Klassisch is being removed from the package and both consumers, in stages. Until
-  its code is gone, Klassisch is frozen: build and check new looks and fixes for Glas only (`appearance="glass"`,
-  `appearance="immersive"`, the style props of `AppearanceSection`), add no new Klassisch branches and fix no
-  Klassisch bugs. `test/ui/classic-markup.test.tsx` keeps guarding the frozen markup until the stage that removes
-  Klassisch deletes it with its fixture.
+- **Glas only (decided 2026-12-17, 0.23.0):** Klassisch is removed. Every part renders as Glas; the old style props
+  (`appearance`, `uiStyle`, `onUiStyle`, `theme`, `onTheme`) are accepted and ignored. Build and check for Glas only;
+  `ui.css` is the base the Glas and immersive rules sit on, not a second look.
 - A tile in Glas keeps `button[data-nvr-camera]` with `.nvr-camtile__pic` as its first child: HAPulse's transition
   between tile and camera page looks for it.
 

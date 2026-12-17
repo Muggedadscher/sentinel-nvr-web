@@ -101,11 +101,12 @@ describe('camera tiles', () => {
 });
 
 describe('hero pill', () => {
-  const pill = (div: HTMLElement) => div.querySelector('.nvr-hero__head .nvr-pill')!;
+  // since 0.23.0 the hero is the tafel: the state is its title, the tone on data-tone
+  const pill = (div: HTMLElement) => div.querySelector('.nvr-tafel__title')!;
   it('all fine', () => {
     const { div, done } = render(<Hero cameras={[cam('1'), cam('2')]} stats={stats(2)} />);
     expect(pill(div).textContent).toBe('Alle Kameras online');
-    expect(pill(div).classList.contains('nvr-pill--positive')).toBe(true);
+    expect(pill(div).getAttribute('data-tone')).toBe('ok');
     done();
   });
   it('a hanging recording: own text, counted online (also during its restart)', () => {
@@ -113,7 +114,7 @@ describe('hero pill', () => {
       <Hero cameras={[cam('1'), cam('2', { stalled: true, online: false })]} stats={stats(2)} />,
     );
     expect(pill(div).textContent).toBe('1 Aufnahme hängt');
-    expect(pill(div).classList.contains('nvr-pill--danger')).toBe(true);
+    expect(pill(div).getAttribute('data-tone')).toBe('danger');
     expect(div.textContent).not.toContain('offline');
     done();
   });
