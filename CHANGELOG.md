@@ -12,7 +12,8 @@ are listed in the README compatibility table.
   glass strength, "reduce transparency", light/dark, language and the accent stay, all as the Glas segment).
 - The old props still type-check and are ignored: `CameraPage appearance`, `Hero appearance`, `AppearanceSection`
   `theme`/`onTheme`/`uiStyle`/`onUiStyle` (marked deprecated). `ThemeSwatch` (the theme cards) is gone, as are the
-  rules only Klassisch rendered (`.nvr-hero*`, `.nvr-seg*`, `.nvr-swatch*` in `ui.css`) and the test that froze Klassisch's markup (`classic-markup`). The host still sets `data-style="glas"` through `applyAppearance`
+  rules only Klassisch rendered (`.nvr-hero*`, `.nvr-seg*`, `.nvr-swatch*` in `ui.css`) and the test that froze
+  Klassisch's markup (`classic-markup`). The host still sets `data-style="glas"` through `applyAppearance`
   (unchanged), which `ui/glas.css` keys on.
 
 ## 0.22.2 — 2026-11-28
