@@ -4,6 +4,18 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.23.1 — 2026-12-21
+
+- Opening an event or a camera no longer hangs for 12 s now and then. The first message on the signaling socket
+  (`options`) could get lost inside the plugin (Scrypted hands a message only to a handler that is already set, and the
+  plugin set its handler after an `await`); the server then never started the session, and the player waited for the
+  12-s connect timeout plus a second full setup (lab 17.12.2026: 3 of 24 events opened one after the other in the same
+  page). `WebRtcSession` now sends `options` again every 2 s (`OPTIONS_RESEND_MS`, at most `OPTIONS_RESENDS` = 4 times)
+  until the server answers (its first SDP request, the session id or an error); servers ignore an `options` once the
+  session is being set up, also older ones. The plugin holds early messages itself since 21.12.2026. Telemetry
+  `options-resend` (`n`, `ms` until the answer) when a resend was needed; `connect-timeout` also carries `ws` (socket
+  state), `answered` and `resends`.
+
 ## 0.23.0 — 2026-12-17
 
 - Klassisch is removed; the parts always look like the style "Glas". `CameraPage` is always the immersive page

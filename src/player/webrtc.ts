@@ -32,6 +32,15 @@ let forceRelayUntil = 0;
 const FORCE_RELAY_MS = 10 * 60_000;
 const relayForced = (): boolean => Date.now() < forceRelayUntil;
 
+/** The first message on the signaling socket (`options`) can get lost on the way into the plugin: Scrypted hands a
+ *  message only to a handler that is already set, and the plugin set its handler only after an `await` (fixed in the
+ *  plugin, 21.12.2026). Then the server never starts the session and the client waited for the 12-s connect timeout and
+ *  a second full setup (lab: 3 of 24 events opened in the same page, right after the previous session was torn down).
+ *  Until the server answers (its first SDP request, the session id or an error), `options` is sent again every
+ *  OPTIONS_RESEND_MS, at most OPTIONS_RESENDS times; servers ignore an `options` once the session is being set up. */
+export const OPTIONS_RESEND_MS = 2000;
+export const OPTIONS_RESENDS = 4;
+
 export function mobileClient(): boolean {
   return (
     /iPhone|iPod|Android|Mobile/i.test(navigator.userAgent) ||
@@ -64,6 +73,7 @@ export class WebRtcSession {
   id: string | undefined;
   active = false;
   private connectT: number | undefined;
+  private optionsT: number | undefined;
   private trackSig = '';
   private api: SentinelClient;
   private opts: SessionOptions;
@@ -94,9 +104,41 @@ export class WebRtcSession {
     }
     this.ws = ws;
     this.active = true;
+    const t0 = Date.now();
+    let answered = false; // the server reacted to `options` (see OPTIONS_RESEND_MS)
+    let resends = 0;
+    const sendOptions = () => {
+      try {
+        ws.send(JSON.stringify({ type: 'options', options: rtcOptions() }));
+      } catch {
+        /* ignore */
+      }
+    };
+    const resend = () => {
+      this.optionsT = undefined;
+      if (!this.active || this.ws !== ws || answered || resends >= OPTIONS_RESENDS) return;
+      resends++;
+      sendOptions();
+      this.optionsT = window.setTimeout(resend, OPTIONS_RESEND_MS);
+    };
+    const serverAnswered = () => {
+      if (answered) return;
+      answered = true;
+      if (this.optionsT) {
+        clearTimeout(this.optionsT);
+        this.optionsT = undefined;
+      }
+      if (resends) rlog('options-resend', { kind: this.opts.mode, n: resends, ms: Date.now() - t0 });
+    };
     this.connectT = window.setTimeout(() => {
       if (this.active && this.ws === ws && !this.connected) {
-        rlog('connect-timeout', { kind: this.opts.mode, ice: this.pc?.iceConnectionState });
+        rlog('connect-timeout', {
+          kind: this.opts.mode,
+          ice: this.pc?.iceConnectionState,
+          ws: ws.readyState,
+          answered,
+          resends,
+        });
         if (!relayForced()) {
           forceRelayUntil = Date.now() + FORCE_RELAY_MS;
           rlog('retry-relay-only', { kind: this.opts.mode });
@@ -109,11 +151,8 @@ export class WebRtcSession {
     }, 12000);
     ws.onopen = () => {
       this.cb.onPhase?.('ws');
-      try {
-        ws.send(JSON.stringify({ type: 'options', options: rtcOptions() }));
-      } catch {
-        /* ignore */
-      }
+      sendOptions();
+      if (!answered) this.optionsT = window.setTimeout(resend, OPTIONS_RESEND_MS);
     };
     ws.onerror = () => {
       if (this.active && this.ws === ws && !this.pc) this.fail('ws-error');
@@ -128,6 +167,13 @@ export class WebRtcSession {
       } catch {
         return;
       }
+      if (
+        msg.type === 'createLocalDescription' ||
+        msg.type === 'setRemoteDescription' ||
+        msg.type === 'sessionStarted' ||
+        msg.type === 'error'
+      )
+        serverAnswered();
       if (msg.type === 'createLocalDescription') this.createLocal(ws, msg);
       else if (msg.type === 'setRemoteDescription') this.setRemote(ws, msg);
       else if (msg.type === 'addIceCandidate')
@@ -148,6 +194,10 @@ export class WebRtcSession {
     if (this.connectT) {
       clearTimeout(this.connectT);
       this.connectT = undefined;
+    }
+    if (this.optionsT) {
+      clearTimeout(this.optionsT);
+      this.optionsT = undefined;
     }
     try {
       if (this.ws) {
