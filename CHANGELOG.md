@@ -4,7 +4,7 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
-## Unreleased
+## 0.24.0 — 2026-12-22
 
 - New event class `ring`: the doorbell was pressed (plugin with feature `ring`). It has a bell badge in `--nvr-c-ring`
   (`--danger`), goes before every other class (`SENTINEL_CLASS_PRIORITY`), gets its own filter chip on the camera page
