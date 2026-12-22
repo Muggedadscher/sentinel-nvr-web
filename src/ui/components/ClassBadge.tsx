@@ -1,10 +1,11 @@
 /** Event-class badge: a tinted chip with a Lucide glyph per class; colours are the --nvr-c-* tokens. */
 import type { ComponentType } from 'react';
-import { User, Car, Bike, PawPrint, Package, Activity } from 'lucide-react';
+import { Bell, User, Car, Bike, PawPrint, Package, Activity } from 'lucide-react';
 import { sentinelClassesOf, type SentinelEventClass } from '../../api';
 import type { TFn } from '../i18n';
 
 const ICONS: Record<SentinelEventClass, ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  ring: Bell,
   person: User,
   car: Car,
   bike: Bike,

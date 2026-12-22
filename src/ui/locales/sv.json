@@ -51,6 +51,7 @@
   "nvr.cameras.eventsToday.other": "{count} idag",
   "nvr.cameras.count.one": "{count} kamera",
   "nvr.cameras.count.other": "{count} kameror",
+  "nvr.class.ring": "Dörrklocka",
   "nvr.class.person": "Person",
   "nvr.class.car": "Fordon",
   "nvr.class.bike": "Cykel",

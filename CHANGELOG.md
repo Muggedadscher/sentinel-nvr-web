@@ -4,6 +4,13 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## Unreleased
+
+- New event class `ring`: the doorbell was pressed (plugin with feature `ring`). It has a bell badge in `--nvr-c-ring`
+  (`--danger`), goes before every other class (`SENTINEL_CLASS_PRIORITY`), gets its own filter chip on the camera page
+  when the day has one, and `SentinelEvent.source` may be `ring`. New key `nvr.class.ring` in all 7 locales. Older
+  packages show such an event as `motion`.
+
 ## 0.23.1 — 2026-12-21
 
 - Opening an event or a camera no longer hangs for 12 s now and then. The first message on the signaling socket

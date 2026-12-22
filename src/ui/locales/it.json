@@ -51,6 +51,7 @@
   "nvr.cameras.eventsToday.other": "{count} oggi",
   "nvr.cameras.count.one": "{count} telecamera",
   "nvr.cameras.count.other": "{count} telecamere",
+  "nvr.class.ring": "Campanello",
   "nvr.class.person": "Persona",
   "nvr.class.car": "Veicolo",
   "nvr.class.bike": "Bici",
