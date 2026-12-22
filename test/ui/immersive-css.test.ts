@@ -17,6 +17,7 @@
  * 0.23.0 removed Klassisch: the page is always immersive, and the rules only Klassisch rendered (theme cards, classic
  * hero, classic segment) left the first part. That part is now the base the immersive rules sit on; the check stays,
  * so the immersive rules keep their scope.
+ * 0.24.0 added the doorbell class on purpose: its colour token `--nvr-c-ring` and badge `.nvr-cbadge--ring`.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -25,8 +26,8 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 43400;
-const DEFAULT_SHA256 = 'c08bd30c1e0aecf3b2a1e79659d2db19fc851f3373be145329dba67b550d9201';
+const DEFAULT_BYTES = 43486;
+const DEFAULT_SHA256 = '9550e02e7abb57063d15ff07c27049431d530f7c7871a4b2e3209d3e01419fae';
 const SCOPE = "[data-nvr-appearance='immersive']";
 /** classes CameraTitle renders only with `live`/`at` */
 const NEW_PROP_CLASS = /^\.nvr-cam__(?:name|badge)(?:--[a-z]+)?(?![\w-])/;

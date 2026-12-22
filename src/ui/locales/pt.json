@@ -51,6 +51,7 @@
   "nvr.cameras.eventsToday.other": "{count} hoje",
   "nvr.cameras.count.one": "{count} câmara",
   "nvr.cameras.count.other": "{count} câmaras",
+  "nvr.class.ring": "Campainha",
   "nvr.class.person": "Pessoa",
   "nvr.class.car": "Veículo",
   "nvr.class.bike": "Bicicleta",

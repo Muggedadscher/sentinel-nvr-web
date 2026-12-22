@@ -51,6 +51,7 @@
   "nvr.cameras.eventsToday.other": "{count} heute",
   "nvr.cameras.count.one": "{count} Kamera",
   "nvr.cameras.count.other": "{count} Kameras",
+  "nvr.class.ring": "Klingel",
   "nvr.class.person": "Person",
   "nvr.class.car": "Fahrzeug",
   "nvr.class.bike": "Zweirad",

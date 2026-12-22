@@ -11,10 +11,12 @@
 // Types (docs/API.md §3)
 // ---------------------------------------------------------------------------
 
-/** UI classes of an event; anything unknown collapses to `motion`. */
-export type SentinelEventClass = 'person' | 'car' | 'bike' | 'animal' | 'package' | 'motion';
+/** UI classes of an event; anything unknown collapses to `motion`. `ring` = the doorbell was pressed (plugin with
+ *  feature `ring`; older packages show such an event as `motion`). */
+export type SentinelEventClass = 'ring' | 'person' | 'car' | 'bike' | 'animal' | 'package' | 'motion';
 
 export const SENTINEL_EVENT_CLASSES: readonly SentinelEventClass[] = [
+  'ring',
   'person',
   'car',
   'bike',
@@ -139,7 +141,8 @@ export interface SentinelEvent {
   startTs?: number;
   classes: string[];
   score: number;
-  source: 'object' | 'motion';
+  /** `ring` (plugin with feature `ring`): the doorbell was pressed, `timestamp` = the press */
+  source: 'object' | 'motion' | 'ring';
   boxes?: SentinelEventBox[];
   /** plugin ≥ 1.3.0: event as a time span — last movement of one of its objects */
   endTs?: number;
@@ -315,6 +318,7 @@ function isKnownClass(k: string): k is SentinelEventClass {
 /** Which class of a multi-class event matters most (a cyclist is a person first). Servers from plugin 1.3.0 send
  *  `classes` in this order; older ones sent them alphabetically — the helpers below sort themselves. */
 export const SENTINEL_CLASS_PRIORITY: readonly SentinelEventClass[] = [
+  'ring',
   'person',
   'animal',
   'bike',
@@ -334,7 +338,7 @@ export function sentinelClassesOf(ev: { classes?: string[] | undefined }): Senti
   return out.sort((a, b) => SENTINEL_CLASS_PRIORITY.indexOf(a) - SENTINEL_CLASS_PRIORITY.indexOf(b));
 }
 
-/** Primary class of an event: its most important class (person > animal > bike > car > package), else `motion`. */
+/** Primary class of an event: its most important class (ring > person > animal > bike > car > package), else `motion`. */
 export function sentinelClassOf(ev: { classes?: string[] | undefined }): SentinelEventClass {
   return sentinelClassesOf(ev)[0];
 }

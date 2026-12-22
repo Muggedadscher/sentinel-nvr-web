@@ -51,6 +51,7 @@
   "nvr.cameras.eventsToday.other": "{count} today",
   "nvr.cameras.count.one": "{count} camera",
   "nvr.cameras.count.other": "{count} cameras",
+  "nvr.class.ring": "Doorbell",
   "nvr.class.person": "Person",
   "nvr.class.car": "Vehicle",
   "nvr.class.bike": "Bike",

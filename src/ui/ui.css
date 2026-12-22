@@ -73,6 +73,7 @@
 
 /* ---- NVR-own colour tokens, mapped onto HAPulse semantics ----------------- */
 :root {
+  --nvr-c-ring: var(--danger);
   --nvr-c-person: var(--info);
   /* not var(--accent): the accent is user-controllable (accentHue) and collides
      with --warning (package) in amber identities like sunset. A fixed warm mix
@@ -277,6 +278,9 @@
   border-radius: 6px;
   color: var(--on-accent);
   flex-shrink: 0;
+}
+.nvr-cbadge--ring {
+  background: var(--nvr-c-ring);
 }
 .nvr-cbadge--person {
   background: var(--nvr-c-person);
@@ -2024,6 +2028,7 @@
   /* the package derives these on :root and a custom property is computed where it is declared: under a host that
      scopes dark tokens to this page they would keep the root's (light) values — derive them again here (the overlay
      with the dark formula, so with the host's dark tokens it is dark with light glyphs) */
+  --nvr-c-ring: var(--danger);
   --nvr-c-person: var(--info);
   --nvr-c-car: color-mix(in srgb, var(--warning) 58%, var(--danger));
   --nvr-c-bike: color-mix(in srgb, var(--info) 55%, var(--danger));

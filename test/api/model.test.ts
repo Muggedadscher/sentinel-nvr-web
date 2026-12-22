@@ -60,6 +60,10 @@ describe('event classification', () => {
     expect(sentinelClassesOf({ classes: ['animal', 'bike', 'person'] })).toEqual(['person', 'animal', 'bike']);
     expect(sentinelClassesOf({ classes: [] })).toEqual(['motion']);
   });
+  it('a doorbell press goes first, before a person seen at the same time', () => {
+    expect(sentinelClassesOf({ classes: ['person', 'ring'] })).toEqual(['ring', 'person']);
+    expect(sentinelClassOf({ classes: ['ring'] })).toBe('ring');
+  });
   it('primary class by priority, also for alphabetical events of older servers', () => {
     expect(sentinelClassOf({ classes: ['car', 'person'] })).toBe('person'); // cyclist
     expect(sentinelClassOf({ classes: ['animal', 'person'] })).toBe('person');
