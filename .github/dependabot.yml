@@ -12,6 +12,9 @@ updates:
       # types follow the Node runtime (22)
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # icons follow HAPulse (it leads the design, both UIs stay 1:1): newer lucide versions redraw icons this package
+      # uses (1.91: bike, calendar-clock) — bump together with HAPulse, by hand
+      - dependency-name: lucide-react
     groups:
       minor-patch:
         update-types: [minor, patch]
