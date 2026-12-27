@@ -1233,9 +1233,12 @@
     color 0.2s,
     opacity 0.2s;
 }
+/* only the symbol pales, as in the capsule beside it: a pale glass is lost over a bright picture */
 .nvr-mic:disabled {
-  opacity: 0.4;
   cursor: default;
+}
+.nvr-mic:disabled > svg {
+  opacity: 0.4;
 }
 .nvr-mic__wait {
   width: 18px;

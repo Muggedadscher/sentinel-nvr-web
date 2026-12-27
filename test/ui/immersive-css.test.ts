@@ -22,6 +22,7 @@
  * the card is fixed: it fills the screen there, still opaque, so iOS takes it for the top bar as before.
  * 0.27.0 added the microphone button's own parts on purpose (`.nvr-mic`, its waiting circle, the rings `.nvr-talkrings`,
  * which a host's own button uses too) and keeps the controls shown while talking.
+ * 0.27.1 changed one on purpose: over a recording only the symbol of `.nvr-mic` pales.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -30,8 +31,8 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 44270;
-const DEFAULT_SHA256 = 'c14c11e95040bac9ef7fea1f1d3e4e81300420fcf47cda92800adb9762de4396';
+const DEFAULT_BYTES = 44399;
+const DEFAULT_SHA256 = 'a5c28365a48cee7b759c2a47ae74f759f438c3c136e5b3d8925024b9c6ae305f';
 const SCOPE = "[data-nvr-appearance='immersive']";
 /** where the page owns the screen with the picture on top: phones, and a small tablet across */
 const PHONE = '@media (max-width: 699px), (max-width: 899px) and (orientation: landscape)';

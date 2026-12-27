@@ -4,6 +4,13 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.27.1 — 2026-12-27
+
+- The microphone button over a recording keeps its glass and pales only its symbol, like the buttons beside it: pale as a
+  whole it was hard to see over a bright picture.
+- The sound button no longer turns orange when the sound is on: its symbol says so, as in the native app, and the filled
+  circle is left to the open microphone.
+
 ## 0.27.0 — 2026-12-27
 
 - Talking to the person at a camera's door (two-way audio), as in HAPulse's native app: a microphone button at the bottom
@@ -12,8 +19,6 @@ are listed in the README compatibility table.
   camera listens, then the button is white with rings that follow the own voice and the info bar says "Live · Microphone
   on". Another tap, a recording, another camera, a hidden tab or leaving the page switches it off. The browser asks for
   the microphone at the first tap; it needs https, and the page says so when it cannot begin.
-- The sound button no longer turns orange when the sound is on: its symbol says so, as in the native app, and the filled
-  circle is left to the open microphone.
 - `PlayerController.setTalk(on)`, `onVoice(cb)`, `PlayerState.talk`, `onTalkFail`; `TalkRings` and `talkNote` for a host's
   own button. When live runs without WebRTC, a tap asks once more for WebRTC with the smaller picture phones get.
 
