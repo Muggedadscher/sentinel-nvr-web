@@ -14,7 +14,6 @@ const playAt = vi.fn();
 const goLive = vi.fn();
 const posterEvent = vi.fn();
 const posterFromSnapshot = vi.fn();
-const freezeCurrent = vi.fn();
 const setClips = vi.fn();
 vi.mock('../../src/player', () => ({
   PlayerController: class {
@@ -34,12 +33,14 @@ vi.mock('../../src/player', () => ({
     goLive = goLive;
     posterEvent = posterEvent;
     posterFromSnapshot = posterFromSnapshot;
-    freezeCurrent = freezeCurrent;
     openMark() {
       /* telemetry */
     }
     currentTs() {
       return null;
+    }
+    clipIndexFor() {
+      return 0;
     }
     scrubSettling() {
       return false;
@@ -188,7 +189,6 @@ describe('CameraPage deep link', () => {
     posterEvent.mockClear();
     playAt.mockClear();
     goLive.mockClear();
-    freezeCurrent.mockClear();
     const today = new Date().setHours(0, 0, 0, 0);
     const at = today + 5 * 3600e3 + 1234; // "Open in Sentinel" during playback: a playhead, no event there
     const client = {
@@ -237,11 +237,14 @@ describe('CameraPage deep link', () => {
     expect(posterEvent).not.toHaveBeenCalled();
     expect(playAt).toHaveBeenCalledWith(at, {});
     expect(goLive).not.toHaveBeenCalled();
-    // back/forward to another time-only entry of the same camera: the current picture is frozen, still no event frame
+    // back/forward to another time-only entry of the same camera: the player decides (run or still), no event frame
     await act(async () => {
       root.render(page(at + 60000));
     });
-    expect(freezeCurrent).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(playAt).toHaveBeenLastCalledWith(at + 60000, {});
     expect(posterEvent).not.toHaveBeenCalled();
     // an event link on the same camera still brings its frame
     await act(async () => {

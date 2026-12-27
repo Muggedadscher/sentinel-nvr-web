@@ -56,6 +56,9 @@ commits go into `.git-blame-ignore-revs`.
   `srcObject`, `currentTime` advances without frames and `canplay`/`loadeddata` fire before the first picture.
 - **Still pictures** stay until the new content's first presented frame (then a short fade); they are never painted
   from the video element again and never replaced by a thumbnail while visible.
+- **Jumps run** (0.26.0, decided by the owner after comparing both on an iPhone): inside a playing relay session `playAt`
+  steers the server to the place (`runTo`) like a gesture, without a still; over `RUN_MAX_MS` away or while a session starts
+  it cuts (marked `relay-seek` with a still). Pause, ±15 s, next event and recovery use `aimTs()`, never `currentTs()`.
 - **Styling:** components read only `--*` CSS custom properties (HAPulse token names). No hex literals in components.
 - **Texts:** every user-visible string is an `nvr.*` key in **all 7 locales** (`src/ui/locales/`; `test/ui/i18n.test.ts`
   fails otherwise). HAPulse translates the package keys with its own locale files, so new keys must be added there too

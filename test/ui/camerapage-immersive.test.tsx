@@ -52,9 +52,6 @@ vi.mock('../../src/player', () => ({
     posterFromSnapshot() {
       /* */
     }
-    freezeCurrent() {
-      /* */
-    }
     openMark() {
       /* */
     }

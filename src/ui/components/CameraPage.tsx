@@ -412,7 +412,6 @@ export function CameraPage(p: CameraPageProps) {
     if (!startAt || !ctl.current || key === deepRef.current) return;
     deepRef.current = key;
     const c = ctl.current;
-    c.freezeCurrent();
     if (posterTs) c.posterEvent(posterTs, frameServer() ? startAt : undefined);
     goToDay(dayOf(startAt), startAt).catch(() => setLoadError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -454,13 +453,13 @@ export function CameraPage(p: CameraPageProps) {
     ctl.current?.goLive();
     setJump({ ts: Date.now(), n: Date.now() });
   }, []);
-  // click → the current picture freezes at once → the event frame replaces it when loaded → the video at the target lifts it
+  // click → the running recording runs there; else (another session, over an hour away) the event's picture until the video
+  // is there
   const playEvent = useCallback(
     (ev: SentinelEvent) => {
       const c = ctl.current;
       if (!c) return;
       setTab('tl');
-      c.freezeCurrent();
       const start = sentinelEventPlayTs(ev);
       c.posterEvent(ev.timestamp, frameServer() ? start : undefined);
       c.playAt(start, {});
@@ -477,7 +476,6 @@ export function CameraPage(p: CameraPageProps) {
         goLive();
         return;
       }
-      c.freezeCurrent();
       c.playAt(ts, {});
     },
     [goLive],
@@ -486,7 +484,7 @@ export function CameraPage(p: CameraPageProps) {
     (dir: 1 | -1) => {
       const c = ctl.current;
       if (!c) return;
-      const ts = c.currentTs() ?? Date.now();
+      const ts = c.aimTs() ?? Date.now(); // while the video still runs to an event: from there
       let best: SentinelEvent | undefined;
       if (dir > 0) best = visEvents.find((e) => e.timestamp > ts + 500);
       else {
@@ -543,7 +541,6 @@ export function CameraPage(p: CameraPageProps) {
       setTab('tl');
       const c = ctl.current;
       if (!c) return;
-      c.freezeCurrent();
       const start = Math.max(r.from, oldestRec ?? -Infinity);
       setJump({ ts: start, n: Date.now(), span: range.to - range.from, clip: true });
       c.posterEvent(ev.timestamp, frameServer() ? start : undefined);
@@ -587,7 +584,6 @@ export function CameraPage(p: CameraPageProps) {
     const c = ctl.current;
     // an edge in the last seconds (or above LIVE) only moves the view — playing there would mean live
     if (c && ts < Date.now() - 8000) {
-      c.freezeCurrent();
       c.playAt(ts, {});
     }
   }, []);

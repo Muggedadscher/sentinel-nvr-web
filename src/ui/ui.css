@@ -2404,10 +2404,10 @@
     min-height: 27rem;
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__body:not(.nvr-cam__body--clip) {
-    --stage-maxh: max(12rem, min(46vh, 100dvh - 15rem));
+    --stage-maxh: max(12rem, min(47vh, 100dvh - 15rem));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__body.nvr-cam__body--clip {
-    --stage-maxh: max(28vh, min(46vh, 100dvh - 25rem));
+    --stage-maxh: max(28vh, min(47vh, 100dvh - 25rem));
   }
   /* the picture's card is sticky. It cannot move (it is its column's only child, the column is as tall as the card),
      so the layout stays as it is. WebKit (iOS 26, from its source) takes a fixed or sticky box at the top edge of the

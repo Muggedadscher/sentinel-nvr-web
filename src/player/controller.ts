@@ -77,6 +77,10 @@ const SETTLE_CHECK_MS = 250;
  *  overshot by (reaction time × rate) and then jumped back, and every seek shows 2.4 s of stale stream first. */
 const TARGET_FLOOR_MS = 120,
   TARGET_MIN_STEP_MS = 250;
+/** A jump inside the running recording up to this far away: the video runs fast to the place instead of cutting to it. */
+const RUN_MAX_MS = 3_600_000;
+/** from this far away steering uses the scrub profile (two transcoder restarts) */
+const SCRUB_FAR_MS = 60_000;
 /** fresh poster when no tile picture is at hand: stage-sized, not the camera's multi-MP original */
 const POSTER_SNAPSHOT_W = 1280;
 /** an opening that shows no frame is reported after this long anyway */
@@ -166,6 +170,8 @@ export class PlayerController {
   private rwPendingTarget: number | null = null;
   private rwLastTarget = 0;
   private rwLastTargetAt = 0;
+  /** where a jump is running to (see runTo), null = no such run; a gesture that moves ends it */
+  private rwRunTarget: number | null = null;
   // relay-pos answers are only valid for the command generation they were asked under; a poll sent BEFORE a
   // seek/rate change and answered after it would drag the playhead back to the old position (and the
   // auto-follow timeline with it → visible back-and-forth). seekAt: the server may still report the pre-swap
@@ -568,6 +574,20 @@ export class PlayerController {
     return null;
   }
 
+  /** Where the user wants to be: the place a jump, a run or the gesture is on its way to, else the picture's. Pause,
+   *  background, another ±15 s and a rebuilt session go on from here, so nothing asked for gets lost on the way. */
+  aimTs(): number | null {
+    return this.wantedTs() ?? this.currentTs();
+  }
+  private wantedTs(): number | null {
+    if (!this.rw?.active) return null;
+    return (
+      this.rwPending?.ts ??
+      this.rwRunTarget ??
+      (this.scrubMoves > 0 ? (this.rwPendingTarget ?? (this.rwLastTarget || null)) : null)
+    );
+  }
+
   // ---- presented frames / freeze / poster -----------------------------------------
   private fcArm(): void {
     const v: any = this.v;
@@ -791,6 +811,7 @@ export class PlayerController {
    *  that one lies up to ~16 s after the start (2 s before the first sighting, then the keyframe before), and the picture
    *  jumped back when the video took over. */
   posterEvent(ts: number, start?: number): void {
+    if (this.runsTo(start ?? ts)) return; // the video itself runs there
     const cam = this.camId;
     const evframe = this.api.url(`api/evframe?camera=${encodeURIComponent(cam)}&ts=${ts}`);
     const load = (url: string, fallback?: string) => {
@@ -1281,6 +1302,7 @@ export class PlayerController {
     this.rwTargetBusy = false;
     this.rwPendingTarget = null;
     this.rwLastTarget = 0;
+    this.rwRunTarget = null;
     this.rwAwaitStart = false;
     this.rwRewinding = false;
     this.rwRewindTs = null;
@@ -1487,6 +1509,8 @@ export class PlayerController {
       }
       this.scrubMoves = 0;
     } // the server leaves the scrub profile for a marked seek
+    this.rwLastTarget = 0; // a seek ends the server's steering
+    this.endRun();
     this.rwAwaitStart = false; // this seek positions the stream — no jump back to the session start on top
     this.rwRewinding = mark && this.rwRewindTs === ts;
     this.rwRewindTs = null;
@@ -1649,7 +1673,7 @@ export class PlayerController {
   }
   private relayRecover(): void {
     if (!this.rw?.active) return;
-    const t = this.rwPosTs ?? this.rwStartMs;
+    const t = this.wantedTs() ?? this.rwPosTs ?? this.rwStartMs;
     this.recoveries++;
     rlog('relay-recover', { n: this.recoveries });
     if (relayFailure(this.recoveries) === 'mse') {
@@ -1876,6 +1900,40 @@ export class PlayerController {
     }
   }
 
+  // ---- a jump runs to its place -------------------------------------------------------------------
+  // The video runs fast to the place instead of cutting to it (like the native app), with the same steering as the timeline
+  // gesture. The server covers the way in about 0.4 s × ln(way / 1.5 s), at most 50 minutes a second. No still: the way
+  // is what is shown.
+  /** Would a jump to `ts` run there? Only a longer way, or a stream that is not playing yet, is cut. */
+  private runsTo(ts: number): boolean {
+    if (!this.rw?.active || !this.rw.id || this.live || !this.recWebrtcOk()) return false;
+    if (this.rwAwaitStart || this.rwRewinding || this.swapPending || this.rwSeekBusy) return false;
+    if (this.presentedFrames() <= this.sessFrames0) return false;
+    const at = this.aimTs();
+    return at != null && Math.abs(ts - at) <= RUN_MAX_MS;
+  }
+  private runTo(ts: number): void {
+    const at = this.currentTs() ?? ts;
+    this.scrubMoves = 1;
+    this.rwRunTarget = ts;
+    this.seekAt = 0; // positions on the way are not those from before a seek
+    if (Math.abs(ts - at) > SCRUB_FAR_MS) this.recRelayScrub(true);
+    this.recRelayTarget(ts);
+    this.trackSound(false);
+    this.setLabel('scrub');
+    this.settle(Math.abs(ts - at));
+  }
+  private endRun(): void {
+    if (this.rwRunTarget == null) return;
+    this.rwRunTarget = null;
+    this.trackSound(true);
+  }
+  /** Silent on the way. By the track, not `muted`: unmuting later is no user gesture and Safari may pause the video. */
+  private trackSound(on: boolean): void {
+    const ms = this.v.srcObject as MediaStream | null;
+    ms?.getAudioTracks?.().forEach((t) => (t.enabled = on));
+  }
+
   // ---- playAt: relay first, MSE/native fallback ------------------------------------------------
   playAt(ts: number, opts: { scrub?: boolean; srate?: number; noChase?: boolean } = {}): void {
     if (this.destroyed) return;
@@ -1890,7 +1948,8 @@ export class PlayerController {
       this.recPaused = false;
       const t0 = Math.max(ts, this.clips[idx0]!.startTime);
       const jump = !opts.scrub; // a user jump (event, ±15 s, keys, date) — scrub landings are steered, not jumped
-      if (this.rw?.active && this.rw.id) {
+      if (jump && this.runsTo(t0)) this.runTo(t0);
+      else if (this.rw?.active && this.rw.id) {
         if (jump) this.freezeCurrent();
         this.recRelaySeek(t0, this.rate || 1, opts.srate || 1, jump);
       } else if (this.rw?.active && !this.live)
@@ -2302,7 +2361,7 @@ export class PlayerController {
       return;
     }
     if (this.rw?.active) {
-      this.recPausedTs = this.currentTs();
+      this.recPausedTs = this.aimTs();
       this.freezeShow();
       this.recWebrtcTeardown();
       if (this.freezeT) {
@@ -2324,7 +2383,7 @@ export class PlayerController {
     else this.v.pause();
   }
   skip(ms: number): void {
-    const d = skipTarget(this.live, this.currentTs(), ms, Date.now());
+    const d = skipTarget(this.live, this.aimTs(), ms, Date.now());
     if (d === 'live') this.goLive();
     else if (d != null) this.playAt(d, {});
   }
@@ -2460,6 +2519,7 @@ export class PlayerController {
   /** first gesture: scrub profile on (relay); MSE: freeze + pause */
   scrubBegin(): void {
     this.chaseAbort();
+    if (this.rwRunTarget != null) return; // a touch alone (a tap on a marker too) does not stop a run, the first movement does
     if (this.scrubOffT) {
       clearTimeout(this.scrubOffT);
       this.scrubOffT = 0;
@@ -2491,15 +2551,20 @@ export class PlayerController {
       return;
     }
     if (!this.rw.id) return;
+    if (this.rwRunTarget != null) {
+      this.endRun(); // the finger wins
+      this.scrubBegin();
+    }
     // the 640 all-intra profile (two transcoder restarts per gesture) only for real scrubbing: a second movement of the
     // gesture or a big jump — a single wheel notch is steered in the normal profile
     const c = this.currentTs();
-    if (++this.scrubMoves >= 2 || (c != null && Math.abs(centerTs - c) > 60000)) this.recRelayScrub(true);
+    if (++this.scrubMoves >= 2 || (c != null && Math.abs(centerTs - c) > SCRUB_FAR_MS)) this.recRelayScrub(true);
     this.recRelayTarget(this.clampRange(centerTs));
   }
   /** release / hard landing: near now → live; relay in scrub → just the final target (no seek: the servo stops there);
    *  MSE / no session → preview seek */
   scrubSeek(ts: number, srate = 1): void {
+    if (this.rwRunTarget != null) return;
     if (this.nearNow(ts)) {
       this.goLive();
       return;
@@ -2512,6 +2577,7 @@ export class PlayerController {
   }
   /** brief hold mid-gesture: nothing to do on the relay (the target already stands), MSE: preview seek */
   scrubHold(ts: number): void {
+    if (this.rwRunTarget != null) return;
     if (!this.rw?.active) this.scrubSeek(ts);
     else if (this.rw.id) this.recRelayTarget(this.clampRange(ts));
   }
@@ -2519,10 +2585,15 @@ export class PlayerController {
    *  it). A steered relay gesture keeps its target until the picture has arrived (settle.ts): the server steers on in the
    *  scrub profile and scrubSettling() keeps the timeline parked on the centre the user left. */
   scrubIdle(ts?: number): void {
+    if (this.rwRunTarget != null) return; // the end of the tap that started the run
     // a tap or a two-finger zoom: nothing was sought, so the video paused by scrubBegin runs on
     if (this.scrubPaused && !this.live && !this.rw?.active) this.safePlay();
     this.scrubPaused = false;
     if (ts != null && this.rw?.active && this.rw.id && this.scrubMoves > 0) this.recRelayTarget(this.clampRange(ts));
+    this.settle();
+  }
+  /** Back to the normal profile once the picture plays at the target. `way` = a run's distance (telemetry). */
+  private settle(way?: number): void {
     if (this.scrubOffT) clearTimeout(this.scrubOffT);
     const s = this.rw,
       idleAt = Date.now();
@@ -2552,16 +2623,19 @@ export class PlayerController {
           st = 'giveup';
         }
         // only gestures that were parked beyond the base delay (a single wheel notch arrives at the first check)
-        if (st !== 'arrived' || now - idleAt > SCRUB_OFF_DELAY_MS + SETTLE_CHECK_MS)
+        if (way != null || st !== 'arrived' || now - idleAt > SCRUB_OFF_DELAY_MS + SETTLE_CHECK_MS)
           rlog('settle', {
             how: st,
             ms: now - idleAt,
             dSec: P && target ? Math.round((P.t - target) / 100) / 10 : null,
+            ...(way != null && { run: Math.round(way / 1000) }),
           });
       }
       this.scrubOffT = 0;
       this.recRelayScrub(false, steered); // before scrubMoves drops: the position it reads is still clamped to the target
       this.scrubMoves = 0;
+      this.rwLastTarget = 0; // the same place asked for later is a new target
+      this.endRun();
     };
     this.scrubOffT = window.setTimeout(off, SCRUB_OFF_DELAY_MS);
   }
@@ -2580,7 +2654,7 @@ export class PlayerController {
       // the still stays while hidden (like pause): a hold-until-next-frame would be lifted by the last frame the torn-down
       // stream still presents, and the return would then copy a black picture from the dead element
       else if (this.rw?.active) {
-        this.hiddenTs = this.currentTs();
+        this.hiddenTs = this.aimTs();
         this.freezeShow();
         this.recWebrtcTeardown();
         if (this.freezeT) {
