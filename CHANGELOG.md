@@ -4,7 +4,7 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
-## Unreleased
+## 0.25.0 — 2026-12-27
 
 The camera page follows HAPulse's native app.
 
@@ -30,6 +30,7 @@ The camera page follows HAPulse's native app.
   tinted, the chosen day filled, the time in large digits, "Live" as its own button. A time in the future becomes now.
   **Hosts:** `useDatePicker` now returns `{ content, submit }` (before: `grid`, `footer`, `submit`, `goToday`); the host's
   window needs its own confirm button that calls `submit`.
+- The controls over the picture sit on the darker clear glass, so their text stays readable on a bright picture.
 - The actions below the picture are larger and in the text colour; an active one only changes the colour of its symbol.
 - Zooming the timeline after a jump no longer scrolls back to the place jumped to.
 - The status row no longer repeats the camera's name. The class filters stand in the order of importance. Choosing a

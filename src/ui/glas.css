@@ -865,12 +865,12 @@
 /* ---- Camera page (stage 6; plan docs/glas/PLAN-ETAPPE-6.md K101–K103, GLAS-DESIGN §7.33) ----
    The package's immersive appearance (CameraPage appearance="immersive", @sentinel-nvr/web 0.18) takes its looks
    from hooks; here they get the Glas values. The page lies in the dark subtree (AppLayout: data-glas-scheme="dark"
-   while it is shown), so every --g-* below is the dark one. Over the picture clear glass (§3.2), over the timeline
+   while it is shown), so every --g-* below is the dark one. Over the picture clear glass with the fill for text (§3.2: they carry the 15 and 1×), over the timeline
    regular glass with the date chip's minimum tint (the recipe of material.css), the segment as §7.27, LIVE red with
    its shadow, the gradients of §3.6, the lens with the snappy spring. */
 :root[data-style='glas'] .nvr-cam[data-nvr-appearance='immersive'] {
   --g-nvr-t: max(var(--g-tint-date-chip), var(--g-glass-tint));
-  --nvr-ctl-bg: var(--g-glass-clear-fill);
+  --nvr-ctl-bg: var(--g-glass-clear-text-fill);
   --nvr-ctl-filter: var(--g-glass-clear-filter);
   --nvr-ctl-rim: var(--g-glass-clear-rim);
   --nvr-ctl-shadow: var(--g-glass-clear-shadow);
