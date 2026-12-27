@@ -15,7 +15,8 @@ The camera page follows HAPulse's native app.
   and names yesterday or the date on another day; the ruler names the day at midnight. Neighbouring bars never touch
   (`groupBars`), and on a 12-hour clock the ruler writes "8 AM" and "8:30 AM" (`fmtAxisTime`).
 - Two fingers zoom the timeline around the line (the page itself does not zoom there). The + and − buttons stay for a
-  mouse, the keyboard and a screen reader; with fingers they are out of sight.
+  mouse, the keyboard and a screen reader; with fingers they are out of sight. They stand left of the thumbnails and no
+  longer cover the time on one of them.
 - "Live" is a capsule at the bottom right, in both tabs, only while a recording shows. The date chip keeps its colour
   while a recording plays.
 - An upright tablet (700 px and wider, portrait) shows the picture on top and below it the timeline and the events side

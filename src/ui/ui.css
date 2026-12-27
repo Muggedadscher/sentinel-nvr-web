@@ -638,9 +638,10 @@
   display: flex;
   flex-direction: column;
 }
+/* left of the thumbnails: their time stands in the corner where the buttons used to lie */
 .nvr-vtl .vtl-zoom {
   position: absolute;
-  right: 8px;
+  right: 126px;
   bottom: 10px;
   display: flex;
   flex-direction: column;
@@ -705,10 +706,11 @@
   line-height: 16px;
   transform: translateY(-50%);
 }
-/* a 12-hour clock with minutes ("12:30 AM") */
+/* a 12-hour clock with minutes ("12:30 AM"): 46 px, also in a wide fallback font */
 .nvr-vtl .vaxis--long {
   font-size: 10px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  word-spacing: -0.1em;
 }
 .nvr-vtl .vday {
   /* midnight: a line from the band on, the day's name above it */
@@ -2447,7 +2449,7 @@
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right:not(.nvr-cam__right--clip) .nvr-vtl .vtl-zoom {
-    right: calc(8px + env(safe-area-inset-right, 0px));
+    right: calc(126px + env(safe-area-inset-right, 0px));
     bottom: calc(62px + env(safe-area-inset-bottom, 0px));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .livejump {
@@ -2455,7 +2457,7 @@
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right--clip .nvr-vtl .vtl-zoom {
-    right: calc(8px + env(safe-area-inset-right, 0px));
+    right: calc(126px + env(safe-area-inset-right, 0px));
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
