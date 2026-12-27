@@ -28,8 +28,8 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 42510;
-const DEFAULT_SHA256 = '6822f194950d841b0c1899b96143fd733744af819e8215a7d82dbb5b6f8be17b';
+const DEFAULT_BYTES = 42512;
+const DEFAULT_SHA256 = 'c50180f4a51134eb85d1b01296797e1268efe02281b4e205c60c67fd308734e3';
 const SCOPE = "[data-nvr-appearance='immersive']";
 /** where the page owns the screen with the picture on top: phones, and a small tablet across */
 const PHONE = '@media (max-width: 699px), (max-width: 899px) and (orientation: landscape)';

@@ -26,6 +26,7 @@ import { rlog } from '../../player';
 import { useSentinelUi } from '../context';
 import { EventBadges, classLabel } from './ClassBadge';
 import {
+  CAPSULE_PX,
   groupEvents,
   groupSpan,
   groupZoomPx,
@@ -498,8 +499,8 @@ export function VerticalTimeline(p: TimelineProps) {
         .sort((a, b) => b.timestamp - a.timestamp),
     [p.events, p.filterOff],
   );
-  // events closer than GROUP_PX become one marker with a count (they used to lie on top of each other)
-  const groups = useMemo(() => groupEvents(vis, px), [vis, px]);
+  // events closer than CAPSULE_PX become one marker with a count (they used to lie on top of each other)
+  const groups = useMemo(() => groupEvents(vis, px, CAPSULE_PX), [vis, px]);
   const pictured = useMemo(() => picturedGroups(groups, px, vh), [groups, px, vh]);
   // tap on a group: zoom so the group fills half the screen and put its middle on the playhead line — the line is the
   // playback position, so the video goes there too (like scrolling there); a seek, not an opened event. Already at the

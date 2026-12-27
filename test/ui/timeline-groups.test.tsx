@@ -59,7 +59,7 @@ describe('groupEvents', () => {
   });
   it('a long chain does not melt into one group (the next starts GROUP_PX below the newest)', () => {
     const t = 1_800_000_000_000;
-    const step = (GROUP_PX * 0.6) / px; // every marker 11.4 px below the previous one
+    const step = (GROUP_PX * 0.6) / px; // every marker 8.4 px below the previous one
     const evs = Array.from({ length: 10 }, (_, i) => ev(t - i * step));
     const g = groupEvents(evs, px);
     expect(g.map((x) => x.events.length)).toEqual([2, 2, 2, 2, 2]);

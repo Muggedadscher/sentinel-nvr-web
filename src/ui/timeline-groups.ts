@@ -12,8 +12,10 @@ import {
   type SentinelEventClass,
 } from '../api';
 
-/** events closer than this (px) form a group; its capsule is 16 px tall with a line around it, so two never touch */
-export const GROUP_PX = 19;
+/** markers closer than this (px, centre to centre) form a group (the rule HAPulse's native app is tested against) */
+export const GROUP_PX = 14;
+/** on the camera page's timeline, as in the app: a group's capsule is 16 px tall with a line around it, so two never touch */
+export const CAPSULE_PX = 19;
 /** a thumbnail's height with the space below it */
 export const THUMB_STEP = 82;
 /** a tap zooms so the group fills this share of the viewport height */

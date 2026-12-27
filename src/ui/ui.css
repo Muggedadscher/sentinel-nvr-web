@@ -762,7 +762,7 @@
   position: absolute;
   inset: -5px -14px;
 }
-/* several events closer than GROUP_PX (timeline-groups.ts): one capsule with their number, a tap zooms into the group */
+/* several events closer than CAPSULE_PX (timeline-groups.ts): one capsule with their number, a tap zooms into the group */
 .nvr-vtl .vev--group {
   width: auto;
   min-width: 22px;
