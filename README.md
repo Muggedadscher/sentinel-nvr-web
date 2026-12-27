@@ -67,8 +67,8 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
   Optional `externalUrl` = this camera outside the app (Sentinel's public entry, no token): offered as "Open in
   Safari" when an iPhone/iPad Home-Screen app refuses Picture-in-Picture.
 - **Immersive camera page** (0.18.0, opt-in): `appearance="immersive"` puts `data-nvr-appearance="immersive"` on
-  `.nvr-cam`; every rule for it is scoped to that attribute, so the default page stays as it is. Below 900 px the page
-  owns the screen: the host hides its own bars and gives the page the viewport (`.nvr-cam__body` is `100dvh`, at least
+  `.nvr-cam`; every rule for it is scoped to that attribute, so the default page stays as it is. Below 900 px (not on an upright
+  tablet) the page owns the screen: the host hides its own bars and gives the page the viewport (`.nvr-cam__body` is `100dvh`, at least
   27rem; on a short screen the picture yields first). The picture runs edge to edge and the header row (`CameraTitle`:
   back, name + badge, host actions) lies over it with a gradient — give icon actions the class `nvr-iconbtn` to get
   the same round button as back. The picture's card is sticky there (0.19.1; it is the only child of its column, so it
@@ -79,11 +79,14 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
   than 90 % of the viewport (a square or upright camera on a small phone) keeps the blur. The controls float as
   capsules, the tabs are a segment with a sliding lens (`.nvr-tabs[data-active]`, only on this page), the timeline
   reaches the bottom edge (safe areas kept). From 900 px the header stays above the columns, the
-  picture has no card frame. The timeline keeps its geometry. Meant for dark tokens: the host scopes its theme dark
+  picture has no card frame. An upright tablet (700 px and wider,
+  portrait; 0.25.0) keeps the header row, too, and shows timeline and events side by side below the picture; it fills
+  the viewport less `--nvr-host-rows` (the host's own rows above and below the page, default 160 px). A phone across
+  shows only the picture. Meant for dark tokens: the host scopes its theme dark
   on the page (the package re-derives its own `--nvr-*` colours there). Hooks, all optional (fallback = the default
   look): over the picture `--nvr-ctl-bg`, `-filter`, `-rim` (1-px edge, may be a gradient), `-shadow`, `-fg`,
   `-text-shadow`; over the timeline (date chip, zoom) `--nvr-float-bg`, `-filter`,
-  `-rim`, `-shadow`, `-fg`, `-accent` (the chip's text while a recording plays); segment `--nvr-seg-track`, `-lens`,
+  `-rim`, `-shadow`, `-fg`; segment `--nvr-seg-track`, `-lens`,
   `-shadow`; LIVE badge, live jump and the live line's label `--nvr-live-bg`, `-fg` (badge and live jump also
   `--nvr-live-shadow`); the gradients' dark end `--nvr-shade-top` (under the header, default black 70 %) and
   `--nvr-shade-bottom` (under the controls, default black 35 %; on devices with a hovering pointer it shows with the

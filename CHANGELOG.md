@@ -4,6 +4,30 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## Unreleased
+
+The camera page follows HAPulse's native app.
+
+- Timeline: one bar per event, as long as the event, on a calm grey recording band; several close together are one bar
+  over their whole span with their number (`groupSpan`). Movement is drawn only where its length can be seen (12 px and
+  more), beside the band. Each event's class badges and its picture sit on one line; which events get a picture depends
+  on the scale only (`picturedGroups`), so none comes or goes while scrolling. The time on the line is a white capsule
+  and names yesterday or the date on another day; the ruler names the day at midnight.
+- Two fingers zoom the timeline around the line (the page itself does not zoom there). The + and − buttons stay for a
+  mouse, the keyboard and a screen reader; with fingers they are out of sight.
+- "Live" is a capsule at the bottom right, in both tabs, only while a recording shows. The date chip keeps its colour
+  while a recording plays.
+- An upright tablet (700 px and wider, portrait) shows the picture on top and below it the timeline and the events side
+  by side, without tabs. New optional host hook `--nvr-host-rows`: the height of the host's own rows above and below
+  the page (default 160 px). A phone across shows only the picture with the header and the controls.
+- ±15 s are round arrows with their number. The arrow keys jump 15 s like the buttons (before: 10 s; with Shift still
+  60 s) and do nothing forward while live.
+- The status row no longer repeats the camera's name. The class filters stand in the order of importance. Choosing a
+  day scrolls the list of events to it.
+- Without the relay (MSE, native playback) a tap or a two-finger zoom on the timeline paused the video for good; it now
+  runs on.
+- The hook `--nvr-float-accent` is gone (nothing uses it).
+
 ## 0.24.0 — 2026-12-22
 
 - New event class `ring`: the doorbell was pressed (plugin with feature `ring`). It has a bell badge in `--nvr-c-ring`

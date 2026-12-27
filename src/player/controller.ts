@@ -160,6 +160,8 @@ export class PlayerController {
   private sessFrames0 = 0;
   private liftTok: object | null = null; // a pending lift (frames → fade → hide); any new still cancels it
   private scrubMoves = 0;
+  /** the gesture paused a running MSE/native video and has not sent it anywhere yet */
+  private scrubPaused = false;
   private rwTargetBusy = false;
   private rwPendingTarget: number | null = null;
   private rwLastTarget = 0;
@@ -1877,6 +1879,7 @@ export class PlayerController {
   // ---- playAt: relay first, MSE/native fallback ------------------------------------------------
   playAt(ts: number, opts: { scrub?: boolean; srate?: number; noChase?: boolean } = {}): void {
     if (this.destroyed) return;
+    this.scrubPaused = false; // the jump decides from here
     const idx0 = this.clipIndexFor(ts);
     if (this.recWebrtcOk()) {
       this.chaseAbort();
@@ -2465,6 +2468,7 @@ export class PlayerController {
     if (!this.rw?.active) {
       this.freezeShow();
       if (!this.live) {
+        if (!this.v.paused) this.scrubPaused = true;
         try {
           this.v.pause();
         } catch {
@@ -2515,6 +2519,9 @@ export class PlayerController {
    *  it). A steered relay gesture keeps its target until the picture has arrived (settle.ts): the server steers on in the
    *  scrub profile and scrubSettling() keeps the timeline parked on the centre the user left. */
   scrubIdle(ts?: number): void {
+    // a tap or a two-finger zoom: nothing was sought, so the video paused by scrubBegin runs on
+    if (this.scrubPaused && !this.live && !this.rw?.active) this.safePlay();
+    this.scrubPaused = false;
     if (ts != null && this.rw?.active && this.rw.id && this.scrubMoves > 0) this.recRelayTarget(this.clampRange(ts));
     if (this.scrubOffT) clearTimeout(this.scrubOffT);
     const s = this.rw,

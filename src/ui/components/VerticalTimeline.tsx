@@ -4,7 +4,7 @@
  * rendered). Client, translate function and locale come from the SentinelUi context.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Minus, ArrowUp } from 'lucide-react';
+import { Plus, Minus } from 'lucide-react';
 import {
   SENTINEL_DAY_MS as DAY,
   sentinelAddDays as addDays,
@@ -15,8 +15,8 @@ import {
   sentinelClipRuns,
   sentinelClipIndexFor,
   sentinelEventPlayTs as eventPlayTs,
-  sentinelEventSpan as eventSpan,
   fmtDay as dayLabel,
+  fmtDayPrefix,
   fmtTime,
   fmtTimeSec,
   type SentinelClip as Clip,
@@ -25,7 +25,19 @@ import {
 import { rlog } from '../../player';
 import { useSentinelUi } from '../context';
 import { EventBadges, classLabel } from './ClassBadge';
-import { groupEvents, groupZoomPx, groupCountLabel, type EventGroup } from '../timeline-groups';
+import {
+  groupEvents,
+  groupSpan,
+  groupZoomPx,
+  groupCountLabel,
+  picturedGroups,
+  type EventGroup,
+} from '../timeline-groups';
+
+/** least heights (px): a single event's bar, a group's capsule, a stretch of movement worth drawing */
+const BAR_MIN = 8,
+  GROUP_BAR_MIN = 16,
+  MOTION_MIN = 12;
 
 export interface ScrubHandlers {
   /** first touch/wheel of a gesture (freeze, scrub profile on) */
@@ -75,8 +87,10 @@ export interface TimelineProps {
 /**
  * Scrypted-style vertical timeline over SEVERAL days: newest at the top, the
  * FIXED centre line is the playhead; the content scrolls natively and simply
- * continues across midnight (day separators in the axis). Recording band,
- * motion stretches, class-coloured event markers with thumbnails, LIVE line.
+ * continues across midnight (day separators in the axis). A calm recording
+ * band, on it one class-coloured bar per event as long as it lasted (several
+ * close together are one capsule with their number), beside it movement, class
+ * badges and thumbnails. Two fingers, the buttons or ctrl + wheel zoom.
  * Scrolling = scrub time-lapse (the server steers onto the centre): 700 ms of
  * silence end the gesture, and the view stays parked on the centre until the
  * picture plays there at 1× (then auto-follow). Only the visible window is
@@ -109,6 +123,7 @@ export function VerticalTimeline(p: TimelineProps) {
     backoffUntil: 0,
     lastForeignLog: 0,
     touching: false,
+    pinch: null as { dist: number; px: number } | null,
   });
   useEffect(() => {
     const el = scroll.current!;
@@ -298,7 +313,7 @@ export function VerticalTimeline(p: TimelineProps) {
   };
   const release = () => {
     const v = VT.current;
-    if (!v.user) return;
+    if (!v.user || v.pinch) return;
     v.down = false;
     clearTimeout(v.holdT);
     if (v.moved) scrubSeek();
@@ -317,6 +332,7 @@ export function VerticalTimeline(p: TimelineProps) {
   const onScroll = () => {
     const v = VT.current;
     const el = scroll.current!;
+    if (v.pinch) return; // two fingers zoom, they never scrub
     if (!v.user) {
       // our own follow/compensation scroll lands exactly where we put it; anything else is the user
       // (a touch we did not see, scrollbar drag, momentum after a missed touchend) → treat it as a gesture instead of fighting it
@@ -393,10 +409,62 @@ export function VerticalTimeline(p: TimelineProps) {
   };
   // anchor: live = now; following = the playhead; otherwise (parked on a scrub target, paused) the centre the view
   // shows — zooming around the playhead there lost the parked position
-  const zoomStep = (f: number) => {
+  const zoomTo = (npx: number) => {
     const a = p.hold ? centerTs() : p.live ? Date.now() : p.following() ? (p.playhead() ?? centerTs()) : centerTs();
-    applyZoom(px * f, a, vh * HEAD);
+    applyZoom(npx, a, vh * HEAD);
   };
+
+  // Two fingers zoom around the line (the page itself does not zoom here: `touch-action: pan-y`). The finger that already
+  // scrolled lets go: its gesture ends like a release, and native scrolling stays off until every finger is up — the
+  // browser would keep panning with the two fingers and pull the line's time away.
+  const pinchStart = (dist: number) => {
+    const v = VT.current;
+    clearTimeout(v.holdT);
+    clearTimeout(v.relT);
+    if (v.user) {
+      if (v.moved) scrubSeek();
+      v.down = false;
+      userIdle();
+    }
+    v.pinch = { dist: Math.max(1, dist), px };
+    scroll.current!.style.overflowY = 'hidden';
+  };
+  const pinchMove = (dist: number) => {
+    const g = VT.current.pinch;
+    if (g) zoomTo((g.px * dist) / g.dist);
+  };
+  const pinch = useRef({ start: pinchStart, move: pinchMove });
+  pinch.current = { start: pinchStart, move: pinchMove };
+  useEffect(() => {
+    const el = scroll.current!;
+    const dist = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0]!, e.touches[1]!];
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length === 2 && !VT.current.pinch) pinch.current.start(dist(e));
+    };
+    const move = (e: TouchEvent) => {
+      if (!VT.current.pinch) return;
+      if (e.cancelable) e.preventDefault();
+      if (e.touches.length === 2) pinch.current.move(dist(e));
+    };
+    const end = (e: TouchEvent) => {
+      if (!VT.current.pinch || e.touches.length) return;
+      VT.current.pinch = null;
+      el.style.overflowY = '';
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, []);
 
   const runs = useMemo(() => sentinelClipRuns(p.clips), [p.clips]);
   const vis = useMemo(
@@ -407,8 +475,9 @@ export function VerticalTimeline(p: TimelineProps) {
         .sort((a, b) => b.timestamp - a.timestamp),
     [p.events, p.filterOff],
   );
-  // markers closer than GROUP_PX become one marker with a count (they used to lie on top of each other)
+  // events closer than GROUP_PX become one marker with a count (they used to lie on top of each other)
   const groups = useMemo(() => groupEvents(vis, px), [vis, px]);
+  const pictured = useMemo(() => picturedGroups(groups, px, vh), [groups, px, vh]);
   // tap on a group: zoom so the group fills half the screen and put its middle on the playhead line — the line is the
   // playback position, so the video goes there too (like scrolling there); a seek, not an opened event. Already at the
   // finest scale (events seconds apart): open the newest, like its thumbnail.
@@ -450,15 +519,14 @@ export function VerticalTimeline(p: TimelineProps) {
   const midnights: number[] = [];
   for (let t = addDays(axisStart, 0); t <= axisEnd && midnights.length < 400; t = addDays(t, 1))
     if (t > p.rangeStart) midnights.push(t);
-  let lastThumbY = -1e9;
-  const thumbGap = (window.innerWidth < 900 ? 63 : 77) + 6;
   const now = Date.now();
   // the centre label shows what the view shows: the scroll centre while the user scrubs or the view is not following
   // (paused, scrub settling), else the playhead the view follows
   const viewCenter = clamp(centerTs(), p.rangeStart, p.rangeEnd - 1);
   const center = VT.current.user || p.hold || !p.following() ? viewCenter : p.live ? now : (p.playhead() ?? viewCenter);
-  const centerIsToday = new Date(center).toDateString() === new Date().toDateString();
+  const centerDay = fmtDayPrefix(center, locale); // "yesterday" or a short date, nothing today
   const down = () => {
+    if (VT.current.pinch) return;
     VT.current.down = true;
     markUser();
   };
@@ -466,7 +534,8 @@ export function VerticalTimeline(p: TimelineProps) {
     <div className="nvr-vtl vtl-wrap">
       <div className="vtl-scroll" ref={scroll} onScroll={onScroll} onPointerDown={down} onTouchStart={down}>
         <div className="vtl-content" style={{ height: span * px + PAD + PAD_BOT }}>
-          <div className="vtl-daybg" style={{ top: 0, height: span * px + PAD }} />
+          {/* the band runs on where nothing is recorded, so a gap shows */}
+          <div className="vtl-daybg" />
           {/* ruler (Scrypted's tile): a tick every quarter step — short / medium at the half / long at the label — exact per tick, only the visible window */}
           {ticks.map((t) => {
             const w = wallSec(t);
@@ -478,16 +547,25 @@ export function VerticalTimeline(p: TimelineProps) {
               />
             );
           })}
-          {axis.map((t) => (
-            <div key={t} className="vaxis nvr-data" style={{ top: yFor(t) }}>
-              {hhmm(t)}
-            </div>
-          ))}
-          {midnights.map((t) => (
-            <div key={'d' + t} className="vday" style={{ top: yFor(t) }}>
-              <span className="nvr-data">{dayLbl(t)}</span>
-            </div>
-          ))}
+          {axis.map((t) => {
+            if (midnights.includes(t)) return null; // the day's name stands there
+            const text = hhmm(t);
+            return (
+              <div
+                key={t}
+                className={'vaxis nvr-data' + (text.length > 5 ? ' vaxis--long' : '')}
+                style={{ top: yFor(t) }}
+              >
+                {text}
+              </div>
+            );
+          })}
+          {runs.map(
+            (r, i) =>
+              inWin(r.s, r.e) && (
+                <div key={i} className="vseg" style={{ top: yFor(r.e), height: Math.max(2, (r.e - r.s) * px) }} />
+              ),
+          )}
           {p.clip && inWin(Math.min(p.clip.from, p.clip.to), Math.max(p.clip.from, p.clip.to)) && (
             <div
               className={'vclip' + (p.clip.edge ? ` vclip--${p.clip.edge}` : '') + (p.clip.bad ? ' vclip--bad' : '')}
@@ -495,48 +573,38 @@ export function VerticalTimeline(p: TimelineProps) {
               aria-hidden="true"
             />
           )}
-          {runs.map(
-            (r, i) =>
-              inWin(r.s, r.e) && (
-                <div key={i} className="vseg" style={{ top: yFor(r.e), height: Math.max(2, (r.e - r.s) * px) }} />
-              ),
-          )}
+          {/* movement only where its length can be seen; far away it would be dots without a meaning */}
           {p.motion.map(
             (m, i) =>
+              (m[1] - m[0]) * px >= MOTION_MIN &&
               inWin(m[0], m[1]) && (
-                <div key={i} className="vmot" style={{ top: yFor(m[1]), height: Math.max(4, (m[1] - m[0]) * px) }} />
+                <div key={i} className="vmot" style={{ top: yFor(m[1]), height: (m[1] - m[0]) * px }} />
               ),
           )}
+          {midnights.map((t) => (
+            <div key={'d' + t} className="vday" style={{ top: yFor(t) }}>
+              <span className="nvr-data">{dayLbl(t)}</span>
+            </div>
+          ))}
           {groups.map((g) => {
-            if (!inWin(g.oldest.timestamp, g.newest.timestamp)) return null;
+            const sp = groupSpan(g, now);
+            if (!inWin(sp.from, sp.to)) return null;
             const ev = g.newest;
             const y = yFor(ev.timestamp);
             const n = g.events.length;
             const k = n > 1 ? g.cls : classOf(ev);
-            const thumb = y - lastThumbY >= thumbGap && px > vh / (8 * 3600 * 1000);
-            if (thumb) lastThumbY = y;
+            const bar = {
+              top: yFor((sp.from + sp.to) / 2),
+              height: Math.max(n > 1 ? GROUP_BAR_MIN : BAR_MIN, (sp.to - sp.from) * px),
+              background: `var(--nvr-c-${k})`,
+            };
             return (
               <div key={ev.id}>
-                {g.events.map((m) => {
-                  const sp = eventSpan(m, now);
-                  return (
-                    sp && (
-                      <div
-                        key={m.id}
-                        className={'vspan' + (sp.open ? ' vspan--open' : '')}
-                        style={{
-                          top: yFor(sp.end),
-                          height: Math.max(3, (sp.end - sp.start) * px),
-                          background: `var(--nvr-c-${classOf(m)})`,
-                        }}
-                      />
-                    )
-                  );
-                })}
                 {n > 1 ? (
                   <button
+                    type="button"
                     className="vev vev--group"
-                    style={{ top: y, background: `var(--nvr-c-${k})` }}
+                    style={bar}
                     onClick={() => openGroup(g)}
                     aria-label={`${t('nvr.timeline.zoomIn')}: ${n} × ${classLabel(t, k)} ${hhmmss(g.oldest.timestamp)}–${hhmmss(ev.timestamp)}`}
                     title={`${n} × ${hhmmss(g.oldest.timestamp)}–${hhmmss(ev.timestamp)}`}
@@ -545,22 +613,21 @@ export function VerticalTimeline(p: TimelineProps) {
                   </button>
                 ) : (
                   <button
-                    className={'vev' + (thumb ? '' : ' vev--minor')}
-                    style={{ top: y, background: `var(--nvr-c-${k})` }}
+                    type="button"
+                    className="vev"
+                    style={bar}
                     onClick={() => p.onEvent(ev)}
                     aria-label={`${classLabel(t, k)} ${hhmmss(ev.timestamp)}`}
                     title={hhmmss(eventPlayTs(ev))}
                   />
                 )}
-                {thumb && (
+                {pictured.has(ev.id) && (
                   <>
                     <div className="vlink" style={{ top: y }}>
-                      <span className="vlink-badges">
-                        <EventBadges ev={ev} t={t} />
-                      </span>
+                      <EventBadges ev={ev} size={22} t={t} />
                       <i />
                     </div>
-                    <button className="vthumb" style={{ top: y }} onClick={() => p.onEvent(ev)}>
+                    <button type="button" className="vthumb" style={{ top: y }} onClick={() => p.onEvent(ev)}>
                       <img src={client.eventThumbUrl(p.camId, ev.timestamp)} alt="" loading="lazy" />
                       <span className="tt nvr-data">{hhmmss(ev.timestamp)}</span>
                     </button>
@@ -570,34 +637,26 @@ export function VerticalTimeline(p: TimelineProps) {
             );
           })}
           {inWin(now) && (
-            <>
-              <div className="vlive-line" style={{ top: yFor(now) }} />
-              <button className="vlive-chip" style={{ top: yFor(now) }} onClick={p.onGoLive}>
-                {t('nvr.live')}
-              </button>
-            </>
+            <button type="button" className="vlive-chip" style={{ top: yFor(now) }} onClick={p.onGoLive}>
+              {t('nvr.live')}
+            </button>
           )}
         </div>
       </div>
       <div className="vcenter">
         <span className="vcenter-t nvr-data" data-ts={Math.round(center)}>
-          {centerIsToday ? '' : dayLbl(center) + ' '}
+          {centerDay ? `${centerDay} ` : ''}
           {hhmmss(center)}
         </span>
       </div>
       <div className="vtl-zoom">
-        <button type="button" className="tool" onClick={() => zoomStep(1.7)} aria-label={t('nvr.timeline.zoomIn')}>
+        <button type="button" className="tool" onClick={() => zoomTo(px * 1.7)} aria-label={t('nvr.timeline.zoomIn')}>
           <Plus size={16} />
         </button>
-        <button type="button" className="tool" onClick={() => zoomStep(1 / 1.7)} aria-label={t('nvr.timeline.zoomOut')}>
+        <button type="button" className="tool" onClick={() => zoomTo(px / 1.7)} aria-label={t('nvr.timeline.zoomOut')}>
           <Minus size={16} />
         </button>
       </div>
-      {!p.live && (
-        <button type="button" className="livejump" onClick={p.onGoLive}>
-          <ArrowUp size={14} /> {t('nvr.live')}
-        </button>
-      )}
     </div>
   );
 }
