@@ -11,6 +11,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { SentinelUiProvider } from '../../src/ui/context';
 import { VerticalTimeline, type TimelineProps } from '../../src/ui/components/VerticalTimeline';
 import {
+  CAPSULE_PX,
+  groupBars,
   groupEvents,
   groupZoomPx,
   groupCountLabel,
@@ -91,6 +93,29 @@ describe('groupEvents', () => {
     expect(groupSpan(g!, t + 3600e3)).toEqual({ from: t - 90e3, to: t + 20e3 });
     const [one] = groupEvents([ev(t)], px);
     expect(groupSpan(one!, t + 3600e3)).toEqual({ from: t, to: t });
+  });
+  it('bars and capsules never touch, at any scale, however long the events lasted', () => {
+    const now = 1e12;
+    // a busy day: moments, minutes and an hour, some while another one still runs
+    const gaps = [0, 20, 35, 90, 95, 300, 310, 320, 900, 1500, 1510, 4000, 4100, 9000, 9030, 9060, 20000];
+    const lasts = [0, 40, 300, 5, 0, 3600, 12, 0, 60, 700, 0, 20, 3000, 0, 100, 0, 30];
+    const events = gaps.map((g, i) => {
+      const ts = now - 8e6 - g * 1000;
+      return { ...ev(ts), startTs: ts - 2000, endTs: ts + lasts[i]! * 1000 } as SentinelEvent;
+    });
+    for (let px = 600 / (3 * 86400e3); px < 600 / 120e3; px *= 1.3) {
+      const bars = groupBars(groupEvents(events, px, CAPSULE_PX), px, now, now);
+      bars.forEach((b, i) => {
+        expect(b.height).toBeGreaterThanOrEqual(b.group.events.length > 1 ? 15.999 : 7.999);
+        const next = bars[i + 1];
+        if (next) expect(next.top - (b.top + b.height)).toBeGreaterThanOrEqual(2.999);
+      });
+    }
+  });
+  it('a bar alone is as long as it lasted', () => {
+    const e = { ...ev(500_000), startTs: 500_000, endTs: 600_000 } as SentinelEvent;
+    const [b] = groupBars([{ events: [e], newest: e, oldest: e, cls: 'car' }], 0.001, 1e9, 1_000_000);
+    expect(b).toMatchObject({ top: 400, height: 100 });
   });
   it('pictures: never closer than their height, none when a screen shows more than 8 h', () => {
     const t = 1_800_000_000_000;

@@ -705,9 +705,10 @@
   line-height: 16px;
   transform: translateY(-50%);
 }
-/* a 12-hour clock */
+/* a 12-hour clock with minutes ("12:30 AM") */
 .nvr-vtl .vaxis--long {
   font-size: 10px;
+  letter-spacing: -0.02em;
 }
 .nvr-vtl .vday {
   /* midnight: a line from the band on, the day's name above it */

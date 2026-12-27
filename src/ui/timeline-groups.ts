@@ -88,6 +88,40 @@ export function groupSpan(g: EventGroup, now: number): { from: number; to: numbe
   return { from, to };
 }
 
+/** least heights (px): a single event's bar, a group's capsule; the line around a bar */
+const BAR_MIN = 8,
+  GROUP_BAR_MIN = 16,
+  BAR_LINE = 1.5;
+
+/**
+ * Where each group's bar is drawn, in px below `ref`'s place (px = pixels per ms, groups newest first and formed with
+ * CAPSULE_PX): as long as it lasted, at least a tap's worth, and never into its neighbour. Two bars meet where the newer
+ * one begins, at the latest halfway above the older group's newest event: the newest events are CAPSULE_PX apart, so a
+ * capsule always has room.
+ */
+export function groupBars(
+  groups: EventGroup[],
+  px: number,
+  now: number,
+  ref: number,
+): { group: EventGroup; from: number; to: number; top: number; height: number }[] {
+  const newestAt = (g: EventGroup) => (ref - g.newest.timestamp) * px;
+  let end = -Infinity;
+  return groups.map((group, i) => {
+    const { from, to } = groupSpan(group, now);
+    const least = group.events.length > 1 ? GROUP_BAR_MIN : BAR_MIN;
+    const middle = (ref - (from + to) / 2) * px,
+      half = Math.max(least, (to - from) * px) / 2;
+    const next = groups[i + 1];
+    const limit = next && px > 0 ? newestAt(next) - CAPSULE_PX / 2 - BAR_LINE : Infinity;
+    let bottom = Math.min(middle + half, limit);
+    const top = Math.max(Math.min(middle - half, bottom - least), px > 0 ? end + 2 * BAR_LINE : -Infinity);
+    bottom = Math.max(bottom, top + least);
+    end = bottom;
+    return { group, from, to, top, height: bottom - top };
+  });
+}
+
 /** The groups that get a thumbnail (by their newest event). It depends on the scale only: none comes or goes while the
  *  timeline scrolls. Further out than 8 h per viewport there are none. */
 export function picturedGroups(groups: EventGroup[], px: number, vh: number): Set<string> {

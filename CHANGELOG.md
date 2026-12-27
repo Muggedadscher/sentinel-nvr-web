@@ -12,7 +12,8 @@ The camera page follows HAPulse's native app.
   over their whole span with their number (`groupSpan`). Movement is drawn only where its length can be seen (12 px and
   more), beside the band. Each event's class badges and its picture sit on one line; which events get a picture depends
   on the scale only (`picturedGroups`), so none comes or goes while scrolling. The time on the line is a white capsule
-  and names yesterday or the date on another day; the ruler names the day at midnight.
+  and names yesterday or the date on another day; the ruler names the day at midnight. Neighbouring bars never touch
+  (`groupBars`), and on a 12-hour clock the ruler writes "8 AM" and "8:30 AM" (`fmtAxisTime`).
 - Two fingers zoom the timeline around the line (the page itself does not zoom there). The + and − buttons stay for a
   mouse, the keyboard and a screen reader; with fingers they are out of sight.
 - "Live" is a capsule at the bottom right, in both tabs, only while a recording shows. The date chip keeps its colour

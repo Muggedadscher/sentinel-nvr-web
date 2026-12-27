@@ -7,7 +7,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SentinelUiProvider } from '../../src/ui/context';
 import { VerticalTimeline, type TimelineProps } from '../../src/ui/components/VerticalTimeline';
@@ -16,7 +16,11 @@ const rlog = vi.hoisted(() => vi.fn());
 vi.mock('../../src/player', () => ({ rlog }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const resized: (() => void)[] = [];
 (globalThis as any).ResizeObserver = class {
+  constructor(f: () => void) {
+    resized.push(f);
+  }
   observe() {
     /* */
   }
@@ -51,7 +55,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function render(props: TimelineProps) {
+/** runs its effect after the timeline's effects of the same commit */
+function After({ run }: { run: () => void }) {
+  useEffect(run);
+  return null;
+}
+
+function render(props: TimelineProps, after?: () => void) {
   act(() => {
     root.render(
       <SentinelUiProvider
@@ -67,6 +77,7 @@ function render(props: TimelineProps) {
         }}
       >
         <VerticalTimeline {...props} />
+        {after && <After run={after} />}
       </SentinelUiProvider>,
     );
   });
@@ -172,6 +183,20 @@ describe('VerticalTimeline zoom', () => {
     });
     render({ ...props, clip: null, jump: { ts, n: 2, span: 60e3 } });
     expect(Math.abs(centreAt(el, props.rangeEnd, near * 1.7) - ts)).toBeLessThan(1000);
+  });
+
+  it('a clip begins on the line although its bar makes the timeline lower in the same moment (lab 27.12.2026)', () => {
+    const { props, el, now } = setup(false, 0);
+    const ts = now - 5 * 3600e3;
+    const low = 520;
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: low });
+    // the browser reports the new height after the jump was read and before it is drawn
+    render({ ...props, hold: true, clip: { from: ts, to: ts, edge: 'to' }, jump: { ts, n: 1, span: 60e3 } }, () =>
+      resized.forEach((f) => f()),
+    );
+    const pad = Math.ceil(low * 0.35);
+    const edge = div.querySelector<HTMLElement>('.vclip')!;
+    expect(Math.abs(parseFloat(edge.style.top) - el.scrollTop - pad)).toBeLessThan(1.5);
   });
 
   it('a jump is done once: a zoom after scrolling away does not go back to it', () => {

@@ -17,7 +17,7 @@ import {
   sentinelEventPlayTs as eventPlayTs,
   fmtDay as dayLabel,
   fmtDayPrefix,
-  fmtTime,
+  fmtAxisTime,
   fmtTimeSec,
   type SentinelClip as Clip,
   type SentinelEvent as NvrEvent,
@@ -27,18 +27,16 @@ import { useSentinelUi } from '../context';
 import { EventBadges, classLabel } from './ClassBadge';
 import {
   CAPSULE_PX,
+  groupBars,
   groupEvents,
-  groupSpan,
   groupZoomPx,
   groupCountLabel,
   picturedGroups,
   type EventGroup,
 } from '../timeline-groups';
 
-/** least heights (px): a single event's bar, a group's capsule, a stretch of movement worth drawing */
-const BAR_MIN = 8,
-  GROUP_BAR_MIN = 16,
-  MOTION_MIN = 12;
+/** least height (px) of a stretch of movement worth drawing */
+const MOTION_MIN = 12;
 
 export interface ScrubHandlers {
   /** first touch/wheel of a gesture (freeze, scrub profile on) */
@@ -100,7 +98,7 @@ export interface TimelineProps {
  */
 export function VerticalTimeline(p: TimelineProps) {
   const { client, t, locale } = useSentinelUi();
-  const hhmm = (ts: number) => fmtTime(ts, locale),
+  const hhmm = (ts: number) => fmtAxisTime(ts, locale),
     hhmmss = (ts: number) => fmtTimeSec(ts, locale),
     dayLbl = (ts: number) => dayLabel(ts, locale);
   const scroll = useRef<HTMLDivElement>(null);
@@ -146,8 +144,9 @@ export function VerticalTimeline(p: TimelineProps) {
   const span = p.rangeEnd - p.rangeStart;
   const yFor = (ts: number) => PAD + (p.rangeEnd - ts) * px;
   const tsForY = (y: number) => p.rangeEnd - (y - PAD) / px;
-  // anchor of a pending zoom step (applyZoom → layout effect on px)
-  const zoomAnchor = useRef<{ ts: number; y: number } | null>(null);
+  // anchor of a pending zoom step (applyZoom → layout effect on px); y = null: on the line. The line's place is read when
+  // the scale is applied, not before: the clip bar that comes with a jump makes the timeline lower in between
+  const zoomAnchor = useRef<{ ts: number; y: number | null } | null>(null);
   // the scale before a clip brought the timeline closer; a zoom by the viewer forgets it
   const pxBefore = useRef<number | null>(null);
   // the centre from the CURRENT geometry: the hold (250 ms) and idle (700 ms) timers run closures of an older render, and
@@ -222,7 +221,7 @@ export function VerticalTimeline(p: TimelineProps) {
     zoomAnchor.current = null;
     const el = scroll.current;
     if (a && el && px) {
-      setTop(el, PAD + (p.rangeEnd - a.ts) * px - a.y, 'zoom');
+      setTop(el, PAD + (p.rangeEnd - a.ts) * px - (a.y ?? vh * HEAD), 'zoom');
       tick((n) => n + 1);
     }
     // only when the scale changes (a zoom step set the anchor right before)
@@ -237,7 +236,7 @@ export function VerticalTimeline(p: TimelineProps) {
     const goal = j.span ? Math.min(maxPx, vh / 4 / j.span) : 0;
     if (goal > px) {
       pxBefore.current ??= px;
-      zoomAnchor.current = { ts: j.ts, y: vh * HEAD };
+      zoomAnchor.current = { ts: j.ts, y: null };
       setPx(goal);
     } else scrollCenter(j.ts, 'jump');
     // only for a new jump request (p.jump.n), not when the object identity changes
@@ -248,7 +247,7 @@ export function VerticalTimeline(p: TimelineProps) {
     const before = pxBefore.current;
     if (inClip || before == null) return;
     pxBefore.current = null;
-    zoomAnchor.current = { ts: lineTs(), y: vh * HEAD };
+    zoomAnchor.current = { ts: lineTs(), y: null };
     setPx(before);
     // only when the clip ends
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -425,7 +424,7 @@ export function VerticalTimeline(p: TimelineProps) {
   // on px below). The scroll position used to follow one requestAnimationFrame later: for a frame the content showed the new
   // scale at the old position, and the follow tick in between read a centre far off and logged a false follow-jump
   // (iPhone 30.09.2026: −3599.6 s right after a zoom step)
-  const applyZoom = (npx: number, anchor: number, anchorY: number) => {
+  const applyZoom = (npx: number, anchor: number, anchorY: number | null = null) => {
     const c = clamp(npx, minPx, maxPx);
     if (c === px) return;
     pxBefore.current = null;
@@ -436,7 +435,7 @@ export function VerticalTimeline(p: TimelineProps) {
   // shows — zooming around the playhead there lost the parked position
   const lineTs = () =>
     p.hold ? centerTs() : p.live ? Date.now() : p.following() ? (p.playhead() ?? centerTs()) : centerTs();
-  const zoomTo = (npx: number) => applyZoom(npx, lineTs(), vh * HEAD);
+  const zoomTo = (npx: number) => applyZoom(npx, lineTs());
 
   // Two fingers zoom around the line (the page itself does not zoom here: `touch-action: pan-y`). The finger that already
   // scrolled lets go: its gesture ends like a release, and native scrolling stays off until every finger is up — the
@@ -516,7 +515,7 @@ export function VerticalTimeline(p: TimelineProps) {
     const ts = clampRange(sentinelClipIndexFor(p.clips, mid) >= 0 ? mid : g.newest.timestamp);
     const v = VT.current;
     if (!v.user) markUser(); // keyboard activation: same gesture frame as a tap (begin … idle), so auto-follow waits
-    applyZoom(npx, ts, vh * HEAD);
+    applyZoom(npx, ts);
     if (p.onSeekTo) p.onSeekTo(ts);
     else scrubSeek(ts);
     clearTimeout(v.holdT);
@@ -612,16 +611,15 @@ export function VerticalTimeline(p: TimelineProps) {
               <span className="nvr-data">{dayLbl(t)}</span>
             </div>
           ))}
-          {groups.map((g) => {
-            const sp = groupSpan(g, now);
-            if (!inWin(sp.from, sp.to)) return null;
+          {groupBars(groups, px, now, p.rangeEnd).map(({ group: g, from, to, top, height }) => {
+            if (!inWin(from, to)) return null;
             const ev = g.newest;
             const y = yFor(ev.timestamp);
             const n = g.events.length;
             const k = n > 1 ? g.cls : classOf(ev);
             const bar = {
-              top: yFor((sp.from + sp.to) / 2),
-              height: Math.max(n > 1 ? GROUP_BAR_MIN : BAR_MIN, (sp.to - sp.from) * px),
+              top: PAD + top + height / 2,
+              height,
               background: `var(--nvr-c-${k})`,
             };
             return (
