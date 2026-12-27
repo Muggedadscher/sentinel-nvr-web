@@ -4,7 +4,7 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
-## Unreleased
+## 0.27.0 — 2026-12-27
 
 - Talking to the person at a camera's door (two-way audio), as in HAPulse's native app: a microphone button at the bottom
   left of the picture, opposite the sound, for cameras that have a speaker (`SentinelCamera.intercom`, passed as

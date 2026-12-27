@@ -60,7 +60,7 @@ export async function openMicrophone(): Promise<Microphone> {
     ac = new AudioContext();
     void ac.resume?.().catch(() => undefined);
     const an = ac.createAnalyser();
-    an.fftSize = 1024;
+    an.fftSize = 4096; // 85 ms at 48 kHz: no word falls between two readings
     ac.createMediaStreamSource(stream).connect(an);
     const buf = new Float32Array(an.fftSize);
     level = () => {

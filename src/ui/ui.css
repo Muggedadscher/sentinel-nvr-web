@@ -1220,6 +1220,7 @@
 }
 /* talking to the person at the camera: opposite the sound. White while the microphone is on, like a call's button. */
 .nvr-mic {
+  -webkit-tap-highlight-color: transparent; /* a square flash behind the round glass */
   position: absolute;
   display: grid;
   place-items: center;
@@ -1261,14 +1262,14 @@
   border-radius: 50%;
   border: 2px solid white;
   opacity: 0.55;
-  scale: calc(1.09 + 0.2 * var(--nvr-voice, 0));
+  scale: calc(1.16 + 0.2 * var(--nvr-voice, 0));
   transition:
     scale 0.12s ease-out,
     opacity 0.12s ease-out;
 }
 .nvr-talkrings > i + i {
   opacity: calc(0.1 + 0.2 * var(--nvr-voice, 0));
-  scale: calc(1.14 + 0.4 * var(--nvr-voice, 0));
+  scale: calc(1.22 + 0.4 * var(--nvr-voice, 0));
 }
 @media (prefers-reduced-motion: reduce) {
   .nvr-talkrings > i {
