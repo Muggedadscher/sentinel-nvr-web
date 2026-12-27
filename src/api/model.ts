@@ -69,6 +69,8 @@ export interface SentinelCamera {
   latestTs?: number;
   /** RFC-6381 codec string of the recordings (MSE). */
   codecs?: string;
+  /** plugin ≥ 1.5.0: the camera has a speaker, one can talk to the person there (`PlayerController.setTalk`) */
+  intercom?: boolean;
   /** plugin ≥ 1.3.0: state of the object detection */
   detection?: SentinelDetection;
 }

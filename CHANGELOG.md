@@ -4,6 +4,17 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.27.0 — 2026-12-27
+
+- Talking to the person at a camera's door (two-way audio), as in HAPulse's native app: a microphone button at the bottom
+  left of the picture, opposite the sound, for cameras that have a speaker (`SentinelCamera.intercom`, passed as
+  `CameraPage`'s new prop `intercom`; without it the page is unchanged). A tap switches the sound and the microphone on, "Connecting" until the
+  camera listens, then the button is white with rings that follow the own voice and the info bar says "Live · Microphone
+  on". Another tap, a recording, another camera, a hidden tab or leaving the page switches it off. The browser asks for
+  the microphone at the first tap; it needs https, and the page says so when it cannot begin.
+- `PlayerController.setTalk(on)`, `onVoice(cb)`, `PlayerState.talk`, `onTalkFail`; `TalkRings` and `talkNote` for a host's
+  own button. When live runs without WebRTC, a tap asks once more for WebRTC with the smaller picture phones get.
+
 ## 0.26.0 — 2026-12-27
 
 - A jump inside the running recording (an event, a group of them, ±15 s, a date, a clip's edge) runs fast to its place

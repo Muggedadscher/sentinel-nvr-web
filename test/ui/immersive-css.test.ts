@@ -20,6 +20,8 @@
  * 0.24.0 added the doorbell class on purpose: its colour token `--nvr-c-ring` and badge `.nvr-cbadge--ring`.
  * 0.25.0 rewrote the timeline on purpose (bars on a calm band) and added the upright tablet and the phone across, where
  * the card is fixed: it fills the screen there, still opaque, so iOS takes it for the top bar as before.
+ * 0.27.0 added the microphone button's own parts on purpose (`.nvr-mic`, its waiting circle, the rings `.nvr-talkrings`,
+ * which a host's own button uses too) and keeps the controls shown while talking.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -28,8 +30,8 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 42720;
-const DEFAULT_SHA256 = 'a061cccbbb6c42ee264b555892d6d8fc5c143d4ee59f555118f5e15a69867b97';
+const DEFAULT_BYTES = 44270;
+const DEFAULT_SHA256 = 'c14c11e95040bac9ef7fea1f1d3e4e81300420fcf47cda92800adb9762de4396';
 const SCOPE = "[data-nvr-appearance='immersive']";
 /** where the page owns the screen with the picture on top: phones, and a small tablet across */
 const PHONE = '@media (max-width: 699px), (max-width: 899px) and (orientation: landscape)';

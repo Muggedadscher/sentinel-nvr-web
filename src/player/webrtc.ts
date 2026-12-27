@@ -15,6 +15,8 @@ export interface SessionCallbacks {
   onSessionId?: (id: string) => void;
   /** connection milestones for the open telemetry: signaling socket open, first SDP exchanged, ICE connected */
   onPhase?: (phase: 'ws' | 'sdp' | 'ice') => void;
+  /** the server's answer to `sendTalk` */
+  onTalk?: (on: boolean, error?: string) => void;
 }
 export interface SessionOptions {
   camId: string;
@@ -183,7 +185,8 @@ export class WebRtcSession {
       else if (msg.type === 'sessionStarted') {
         this.id = msg.id;
         this.cb.onSessionId?.(msg.id);
-      } else if (msg.type === 'error') {
+      } else if (msg.type === 'talk') this.cb.onTalk?.(!!msg.on, msg.error);
+      else if (msg.type === 'error') {
         if (this.active && this.ws === ws) this.fail(msg.reason || 'error');
       }
     };
@@ -223,6 +226,25 @@ export class WebRtcSession {
     this.pc = undefined;
     this.id = undefined;
     this.trackSig = '';
+  }
+
+  // ---- talking (talk.ts)
+  /** The sink offers audio `sendrecv` only for a camera with a speaker; false = this session carries no voice. */
+  async setMicrophone(track: MediaStreamTrack | null): Promise<boolean> {
+    const audio = this.pc
+      ?.getTransceivers()
+      .find((x) => x.receiver.track?.kind === 'audio' && (x.currentDirection ?? x.direction) === 'sendrecv');
+    if (!audio) return false;
+    await audio.sender.replaceTrack(track);
+    return true;
+  }
+  /** Open or close the camera's speaker; every request gets one `onTalk`. */
+  sendTalk(on: boolean): void {
+    try {
+      this.ws?.send(JSON.stringify({ type: 'talk', on }));
+    } catch {
+      /* ignore */
+    }
   }
 
   private fail(reason: string): void {

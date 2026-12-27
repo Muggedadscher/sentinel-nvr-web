@@ -87,6 +87,7 @@ const state = (s: Partial<PlayerState>): PlayerState => ({
   paused: false,
   transport: 'webrtc',
   muted: true,
+  talk: 'off',
   ...s,
 });
 

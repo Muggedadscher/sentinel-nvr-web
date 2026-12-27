@@ -1218,6 +1218,71 @@
   color: var(--on-accent);
   border-color: transparent;
 }
+/* talking to the person at the camera: opposite the sound. White while the microphone is on, like a call's button. */
+.nvr-mic {
+  -webkit-tap-highlight-color: transparent; /* a square flash behind the round glass */
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 3;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.nvr-mic:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.nvr-mic__wait {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  animation: nvr-mic-wait 0.8s linear infinite;
+}
+@keyframes nvr-mic-wait {
+  to {
+    rotate: 1turn;
+  }
+}
+/* rings around a round, positioned button; --nvr-voice (0…1) is written ten times a second */
+.nvr-talkrings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nvr-talkrings > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid white;
+  opacity: 0.55;
+  scale: calc(1.16 + 0.2 * var(--nvr-voice, 0));
+  transition:
+    scale 0.12s ease-out,
+    opacity 0.12s ease-out;
+}
+.nvr-talkrings > i + i {
+  opacity: calc(0.1 + 0.2 * var(--nvr-voice, 0));
+  scale: calc(1.22 + 0.4 * var(--nvr-voice, 0));
+}
+@media (prefers-reduced-motion: reduce) {
+  .nvr-talkrings > i {
+    scale: 1.2;
+    transition: none;
+  }
+  .nvr-talkrings > i + i {
+    display: none;
+  }
+  .nvr-mic__wait {
+    animation-duration: 2.4s;
+  }
+}
 .nvr-pill-ctl {
   position: absolute;
   left: 50%;
@@ -1235,7 +1300,8 @@
   z-index: 3;
 }
 .nvr-stage:hover .nvr-pill-ctl,
-.nvr-stage:focus-within .nvr-pill-ctl {
+.nvr-stage:focus-within .nvr-pill-ctl,
+.nvr-stage--talk .nvr-pill-ctl {
   opacity: 1;
 }
 @media (hover: none) {
@@ -2012,7 +2078,7 @@
   color: var(--text);
 }
 /* the 1-px rim of a floating capsule (a gradient, masked to the edge) */
-.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-pill-ctl, .nvr-mute)::before,
+.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-pill-ctl, .nvr-mute, .nvr-mic)::before,
 .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-datechip, .livejump, .nvr-vtl .tool)::before {
   content: '';
   position: absolute;
@@ -2045,7 +2111,7 @@
 }
 /* the bottom gradient carries the capsule: shown when the capsule is (the default page shows it on hover or focus,
    always without a hovering pointer) */
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-stage:is(:hover, :focus-within)::after {
+.nvr-cam[data-nvr-appearance='immersive'] .nvr-stage:is(:hover, :focus-within, .nvr-stage--talk)::after {
   opacity: 1;
 }
 @media (hover: none) {
@@ -2080,8 +2146,7 @@
   font-size: 15px;
   font-weight: 600;
 }
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-mute {
-  right: 16px;
+.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-mute, .nvr-mic) {
   bottom: 20px;
   width: 44px;
   height: 44px;
@@ -2091,6 +2156,16 @@
   backdrop-filter: var(--nvr-ctl-filter, blur(8px));
   box-shadow: var(--nvr-ctl-shadow, none);
   color: var(--nvr-ctl-fg, var(--nvr-on-overlay));
+}
+.nvr-cam[data-nvr-appearance='immersive'] .nvr-mute {
+  right: 16px;
+}
+.nvr-cam[data-nvr-appearance='immersive'] .nvr-mic {
+  left: 16px;
+}
+.nvr-cam[data-nvr-appearance='immersive'] .nvr-mic[aria-pressed='true'] {
+  background: white;
+  color: color-mix(in srgb, black 85%, transparent);
 }
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-mute[aria-pressed='true'] {
   background: var(--accent);
@@ -2586,7 +2661,7 @@
 /* forced colours: the floating surfaces and the lens keep an edge (their fills are dropped) */
 @media (forced-colors: active) {
   .nvr-cam[data-nvr-appearance='immersive']
-    :is(.nvr-pill-ctl, .nvr-mute, .nvr-datechip, .nvr-vtl .tool, .livejump, .nvr-clipbar) {
+    :is(.nvr-pill-ctl, .nvr-mute, .nvr-mic, .nvr-datechip, .nvr-vtl .tool, .livejump, .nvr-clipbar) {
     border: 1px solid CanvasText;
   }
   .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs, .nvr-clipchip),
