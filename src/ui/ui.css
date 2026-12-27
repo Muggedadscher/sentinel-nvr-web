@@ -1233,9 +1233,12 @@
     color 0.2s,
     opacity 0.2s;
 }
+/* only the symbol pales, as in the capsule beside it: a pale glass is lost over a bright picture */
 .nvr-mic:disabled {
-  opacity: 0.4;
   cursor: default;
+}
+.nvr-mic:disabled > svg {
+  opacity: 0.4;
 }
 .nvr-mic__wait {
   width: 18px;
@@ -2167,9 +2170,10 @@
   background: white;
   color: color-mix(in srgb, black 85%, transparent);
 }
+/* the sound: its symbol says on or off, as in the native app; the filled circle is the open microphone alone */
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-mute[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--nvr-ctl-bg, var(--nvr-overlay));
+  color: var(--nvr-ctl-fg, var(--nvr-on-overlay));
 }
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage:fullscreen,
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage:-webkit-full-screen {

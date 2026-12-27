@@ -27,7 +27,6 @@
 :root[data-style='glas'] .nvr-meter__rec,
 :root[data-style='glas'] .nvr-legend__sw--rec,
 :root[data-style='glas'] .nvr-vtl .vclip,
-:root[data-style='glas'] .nvr-mute[aria-pressed='true'],
 :root[data-style='glas'] .nvr-clipchip--active,
 :root[data-style='glas'] .nvr-clipbar__prog > i {
   --accent: var(--g-prominent);
@@ -946,7 +945,7 @@
   background: var(--g-sep-strong);
 }
 /* Focus over the picture (Etappe 7, K109): inside the control, in its own ink, so the ring lies on the control's glass
-   (white on clear glass, dark on the pressed sound circle) — the accent ring around it lay on the picture (1.2:1 over
+   (white on clear glass, dark on the white microphone) — the accent ring around it lay on the picture (1.2:1 over
    a bright image). The timeline's events take the playhead's colour (the accent beside the blue band: 2.3:1). */
 :root[data-style='glas'] .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-pb, .nvr-mute, .nvr-mic):focus-visible {
   outline: 2px solid currentColor;
