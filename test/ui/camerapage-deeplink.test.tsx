@@ -39,6 +39,9 @@ vi.mock('../../src/player', () => ({
     currentTs() {
       return null;
     }
+    aimTs() {
+      return playAt.mock.lastCall?.[0] ?? null;
+    }
     clipIndexFor() {
       return 0;
     }
@@ -182,6 +185,65 @@ describe('CameraPage deep link', () => {
       for (const r of rejects) r(new Error('offline'));
     });
     expect(goLive).toHaveBeenCalledTimes(1); // a failed day load neither blocks nor repeats it
+    root.unmount();
+  });
+
+  it('n pressed twice quickly goes on to the event after next, also right after a deep link', async () => {
+    playAt.mockClear();
+    const ev = new Date().setHours(0, 0, 0, 0) + 1000;
+    const events = [0, 60, 120].map((s, i) => ({
+      id: String(i),
+      timestamp: ev + s * 1000,
+      startTs: ev + s * 1000,
+      type: 'object',
+      classes: ['person'],
+    }));
+    const client = {
+      corsMedia: true,
+      url: (p: string) => p,
+      getJson: () =>
+        Promise.resolve({ clips: [{ id: 'c', startTime: ev - 30000, duration: 3600e3 }], events, motion: [] }),
+      eventThumbUrl: () => '',
+      snapshotUrl: () => '',
+      segmentThumbUrl: () => '',
+    } as any;
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    const root = createRoot(div);
+    await act(async () => {
+      root.render(
+        <SentinelUiProvider
+          value={{
+            client,
+            t: (k: string) => k,
+            locale: 'de-DE',
+            nav: {
+              openCamera: () => {
+                /* */
+              },
+            },
+          }}
+        >
+          <CameraPage
+            camId="33"
+            name="Cam"
+            startAt={ev - 2000}
+            posterTs={ev}
+            storagePrefix="t-"
+            brand="test"
+            renderDatePicker={() => null}
+          />
+        </SentinelUiProvider>,
+      );
+    });
+    const press = (key: string) =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+    await press('n');
+    await press('n');
+    await press('p');
+    expect(playAt.mock.calls.map((c) => (c[0] - ev) / 1000)).toEqual([-2, 58, 118, 58]);
     root.unmount();
   });
 

@@ -57,7 +57,14 @@ import { PlayerController, rlog, type PlayerState } from '../../player';
 import { isIosHomeScreenApp, outsideAppHref } from '../outside';
 import { useMediaQuery } from '../media';
 import { useSentinelUi } from '../context';
-import { dateChipNav, eventsOnDay, shouldHandleKey, stageStatus, todayRefreshAllowed } from '../camera-logic';
+import {
+  dateChipNav,
+  eventPlace,
+  eventsOnDay,
+  shouldHandleKey,
+  stageStatus,
+  todayRefreshAllowed,
+} from '../camera-logic';
 import { lastTileSnapshot } from '../snapshot-cache';
 import {
   CLIP_BEGIN_MS,
@@ -243,6 +250,7 @@ export function CameraPage(p: CameraPageProps) {
   // the edge on the line was not moved yet: the bar says how
   const [clipUntouched, setClipUntouched] = useState(false);
   const lineTs = useRef<number | null>(null); // time under the playhead line as the timeline last reported it
+  const chosen = useRef<{ ts: number; start: number } | null>(null); // the event played last, next/previous count from it
   const gestureAt = useRef(0); // last activity of the running timeline gesture, 0 = none (the today refresh waits for its end)
 
   // ---- data: one request per day, merged into a continuous range
@@ -394,6 +402,7 @@ export function CameraPage(p: CameraPageProps) {
         const m = mergedNow();
         c.setClips(m.clips, m.codecs, m.rangeStart, m.rangeEnd);
         if (startAt) {
+          chosen.current = posterTs ? { ts: posterTs, start: startAt } : null;
           c.playAt(startAt, {});
           setJump({ ts: startAt, n: Date.now() });
         }
@@ -413,6 +422,7 @@ export function CameraPage(p: CameraPageProps) {
     deepRef.current = key;
     const c = ctl.current;
     if (posterTs) c.posterEvent(posterTs, frameServer() ? startAt : undefined);
+    chosen.current = posterTs ? { ts: posterTs, start: startAt } : null;
     goToDay(dayOf(startAt), startAt).catch(() => setLoadError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAt, posterTs]);
@@ -461,6 +471,7 @@ export function CameraPage(p: CameraPageProps) {
       if (!c) return;
       setTab('tl');
       const start = sentinelEventPlayTs(ev);
+      chosen.current = { ts: ev.timestamp, start };
       c.posterEvent(ev.timestamp, frameServer() ? start : undefined);
       c.playAt(start, {});
     },
@@ -484,7 +495,7 @@ export function CameraPage(p: CameraPageProps) {
     (dir: 1 | -1) => {
       const c = ctl.current;
       if (!c) return;
-      const ts = c.aimTs() ?? Date.now(); // while the video still runs to an event: from there
+      const ts = eventPlace(c.aimTs() ?? Date.now(), chosen.current); // on its way to an event: from there
       let best: SentinelEvent | undefined;
       if (dir > 0) best = visEvents.find((e) => e.timestamp > ts + 500);
       else {
@@ -543,6 +554,7 @@ export function CameraPage(p: CameraPageProps) {
       if (!c) return;
       const start = Math.max(r.from, oldestRec ?? -Infinity);
       setJump({ ts: start, n: Date.now(), span: range.to - range.from, clip: true });
+      chosen.current = { ts: ev.timestamp, start };
       c.posterEvent(ev.timestamp, frameServer() ? start : undefined);
       c.playAt(start, {});
     },
@@ -629,6 +641,7 @@ export function CameraPage(p: CameraPageProps) {
       },
       move: (c, v, s) => {
         gestureAt.current = Date.now();
+        chosen.current = null;
         ctl.current?.scrubMove(c, v, s);
       },
       seek: (ts) => {

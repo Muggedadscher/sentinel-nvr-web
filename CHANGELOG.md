@@ -13,6 +13,8 @@ are listed in the README compatibility table.
   timeline waits until the picture has arrived; moving it takes over, a mere touch does not. No server change needed.
 - ±15 s, the next event, pause, a hidden tab and a rebuilt session go on from the place the video is on its way to
   (`PlayerController.aimTs()`), so quick presses add up.
+- Next and previous event (keys n and p) count from the event chosen last while the video is still before it. Playback
+  starts a little before an event happens, so pressing n again right away chose the same event once more.
 - The picture on a small upright tablet (about 600 px wide) reaches both edges: it may be 47 % of the height (before 46 %),
   which left 5 px black at each side of a 4:3 camera.
 

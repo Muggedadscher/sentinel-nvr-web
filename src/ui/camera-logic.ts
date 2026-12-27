@@ -74,3 +74,10 @@ export function eventsOnDay(events: readonly { timestamp: number }[], day: numbe
   for (const e of events) if (dayOf(e.timestamp) === day) n++;
   return n;
 }
+
+/** Where the next and the previous event count from: the place `at`, or the event chosen last while the video is still
+ *  before it. Playback starts a little before an event happens (and there at the keyframe before), so the next one after
+ *  `at` would be the same event again. */
+export function eventPlace(at: number, chosen: { ts: number; start: number } | null): number {
+  return chosen && at < chosen.ts && at >= chosen.start - 5000 ? chosen.ts : at;
+}
