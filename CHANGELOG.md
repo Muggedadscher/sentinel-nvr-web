@@ -22,6 +22,16 @@ The camera page follows HAPulse's native app.
   the page (default 160 px). A phone across shows only the picture with the header and the controls.
 - ±15 s are round arrows with their number. The arrow keys jump 15 s like the buttons (before: 10 s; with Shift still
   60 s) and do nothing forward while live.
+- Clip mode begins at the picture: the end stands on the line and is pulled with the timeline, which comes closer for it;
+  at the live end it is the start that is pulled. The clip bar stands above the timeline in place of tabs and filters:
+  "From" and "To" as two fields, the length, Cancel and Create. Before, it proposed two minutes around the picture. New
+  keys `nvr.clip.pullEnd` and `nvr.clip.pullStart` in all 7 locales. `clipProposal`, `data-edge` and `data-was` are gone.
+- The date window is tidier: the month on the left, both arrows on the right, only the weeks the month needs, today
+  tinted, the chosen day filled, the time in large digits, "Live" as its own button. A time in the future becomes now.
+  **Hosts:** `useDatePicker` now returns `{ content, submit }` (before: `grid`, `footer`, `submit`, `goToday`); the host's
+  window needs its own confirm button that calls `submit`.
+- The actions below the picture are larger and in the text colour; an active one only changes the colour of its symbol.
+- Zooming the timeline after a jump no longer scrolls back to the place jumped to.
 - The status row no longer repeats the camera's name. The class filters stand in the order of importance. Choosing a
   day scrolls the list of events to it.
 - Without the relay (MSE, native playback) a tap or a two-finger zoom on the timeline paused the video for good; it now

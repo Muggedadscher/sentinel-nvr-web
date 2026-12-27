@@ -238,36 +238,6 @@ describe('CameraPage appearance', () => {
     expect(tabs.getAttribute('data-active')).toBe('ev');
     root.unmount();
   });
-
-  it('clip mode: the edges as a segment (0.19.0), its lens knows the edge before', async () => {
-    // a plugin with the clip export
-    const getJson = client.getJson;
-    client.getJson = () => Promise.resolve({ clips: [], events: [], motion: [], features: ['export'] });
-    try {
-      for (const appearance of ['default', 'immersive']) {
-        const { div, root } = await render(page({ appearance }));
-        const download = div.querySelector('[aria-label="nvr.clip.download"]') as HTMLButtonElement;
-        await act(async () => download.click());
-        expect(div.querySelector('.nvr-clipbar')).not.toBeNull();
-        const seg = div.querySelector('.nvr-clipbar__row > .nvr-clipbar__edges');
-        expect(seg).not.toBeNull();
-        expect(seg!.hasAttribute('data-edge')).toBe(false);
-        const chips = () => seg!.querySelectorAll<HTMLButtonElement>('.nvr-clipchip');
-        // none → "To": the lens appears where it is (no edge before)
-        await act(async () => chips()[1]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual(['to', null]);
-        // "To" → "From": it slides
-        await act(async () => chips()[0]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual(['from', 'to']);
-        // "From" off: it goes where it is
-        await act(async () => chips()[0]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual([null, 'from']);
-        root.unmount();
-      }
-    } finally {
-      client.getJson = getJson;
-    }
-  });
 });
 
 describe('header info and the badge next to the name', () => {

@@ -74,8 +74,9 @@ export interface TimelineProps {
   scrub: ScrubHandlers;
   /** centre of the view moved (throttled) — the page loads neighbouring days and updates the date chip */
   onCenter: (ts: number) => void;
-  /** imperative jump: scroll the centre to ts (date chip / picker) */
-  jump: { ts: number; n: number } | null;
+  /** imperative jump: scroll the centre to ts (date chip / picker). With `span` (a clip) the timeline also comes closer
+   *  until that much time takes a quarter of its height, never further away; when `clip` ends it goes back */
+  jump: { ts: number; n: number; span?: number } | null;
   /** clip mode: the range as a band; `edge` = the edge that follows the playhead line (drawn stronger), `bad` = too long */
   clip?: { from: number; to: number; edge: 'from' | 'to' | null; bad?: boolean } | null;
   /** the view stays where it is (no auto-follow of now/playhead): an active clip edge sits on the line */
@@ -146,6 +147,8 @@ export function VerticalTimeline(p: TimelineProps) {
   const tsForY = (y: number) => p.rangeEnd - (y - PAD) / px;
   // anchor of a pending zoom step (applyZoom → layout effect on px)
   const zoomAnchor = useRef<{ ts: number; y: number } | null>(null);
+  // the scale before a clip brought the timeline closer; a zoom by the viewer forgets it
+  const pxBefore = useRef<number | null>(null);
   // the centre from the CURRENT geometry: the hold (250 ms) and idle (700 ms) timers run closures of an older render, and
   // the page moves rangeEnd forward every 30 s while the scroll position is compensated at once — a centre computed with
   // the old rangeEnd was off by those 30 s and became the scrub target (the video landed 30 s beside the timeline, which
@@ -224,11 +227,31 @@ export function VerticalTimeline(p: TimelineProps) {
     // only when the scale changes (a zoom step set the anchor right before)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [px]);
+  const jumped = useRef<number | null>(null);
   useEffect(() => {
-    if (p.jump && px) scrollCenter(p.jump.ts, 'jump');
+    const j = p.jump;
+    // once per request: a later change of the scale must not go back there
+    if (!j || !px || jumped.current === j.n) return;
+    jumped.current = j.n;
+    const goal = j.span ? Math.min(maxPx, vh / 4 / j.span) : 0;
+    if (goal > px) {
+      pxBefore.current ??= px;
+      zoomAnchor.current = { ts: j.ts, y: vh * HEAD };
+      setPx(goal);
+    } else scrollCenter(j.ts, 'jump');
     // only for a new jump request (p.jump.n), not when the object identity changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.jump?.n, px]);
+  const inClip = !!p.clip;
+  useEffect(() => {
+    const before = pxBefore.current;
+    if (inClip || before == null) return;
+    pxBefore.current = null;
+    zoomAnchor.current = { ts: lineTs(), y: vh * HEAD };
+    setPx(before);
+    // only when the clip ends
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inClip]);
   useEffect(() => {
     const on = () => {
       VT.current.touching = true;
@@ -404,15 +427,15 @@ export function VerticalTimeline(p: TimelineProps) {
   const applyZoom = (npx: number, anchor: number, anchorY: number) => {
     const c = clamp(npx, minPx, maxPx);
     if (c === px) return;
+    pxBefore.current = null;
     zoomAnchor.current = { ts: anchor, y: anchorY };
     setPx(c);
   };
   // anchor: live = now; following = the playhead; otherwise (parked on a scrub target, paused) the centre the view
   // shows — zooming around the playhead there lost the parked position
-  const zoomTo = (npx: number) => {
-    const a = p.hold ? centerTs() : p.live ? Date.now() : p.following() ? (p.playhead() ?? centerTs()) : centerTs();
-    applyZoom(npx, a, vh * HEAD);
-  };
+  const lineTs = () =>
+    p.hold ? centerTs() : p.live ? Date.now() : p.following() ? (p.playhead() ?? centerTs()) : centerTs();
+  const zoomTo = (npx: number) => applyZoom(npx, lineTs(), vh * HEAD);
 
   // Two fingers zoom around the line (the page itself does not zoom here: `touch-action: pan-y`). The finger that already
   // scrolled lets go: its gesture ends like a release, and native scrolling stays off until every finger is up — the
@@ -549,6 +572,8 @@ export function VerticalTimeline(p: TimelineProps) {
           })}
           {axis.map((t) => {
             if (midnights.includes(t)) return null; // the day's name stands there
+            // an edge of the clip would cross out the time beside it
+            if (p.clip && [p.clip.from, p.clip.to].some((e) => Math.abs(e - t) * px < 11)) return null;
             const text = hhmm(t);
             return (
               <div

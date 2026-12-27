@@ -164,6 +164,8 @@
   "nvr.clip.to": "A",
   "nvr.clip.length": "Durata {d}",
   "nvr.clip.edgeHint": "Scorri la timeline: la linea fissa il limite",
+  "nvr.clip.pullEnd": "Scorri la timeline fino a dove deve finire il clip",
+  "nvr.clip.pullStart": "Scorri la timeline fino a dove deve iniziare il clip",
   "nvr.clip.create": "Crea clip",
   "nvr.clip.preparing": "Preparazione … {pct} %",
   "nvr.clip.loading": "Caricamento …",

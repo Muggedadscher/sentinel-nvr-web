@@ -27,8 +27,8 @@
 :root[data-style='glas'] .nvr-meter__rec,
 :root[data-style='glas'] .nvr-legend__sw--rec,
 :root[data-style='glas'] .nvr-vtl .vclip,
-:root[data-style='glas'] .nvr-dt__d--sel,
 :root[data-style='glas'] .nvr-mute[aria-pressed='true'],
+:root[data-style='glas'] .nvr-clipchip--active,
 :root[data-style='glas'] .nvr-clipbar__prog > i {
   --accent: var(--g-prominent);
   --on-accent: var(--g-on-prominent);
@@ -38,7 +38,7 @@
    sliders and the play buttons of the media cards no longer use the accent (controls.css, K93), the pool's bars,
    timeline, on/off and rings have their own colours and focus rings (pool.css, K99), and the library's play button
    and the group menu's check have their own look (music.css). */
-:root[data-style='glas'] :is(.nvr-btn--primary, .nvr-dt__d--sel, .nvr-mute):focus-visible {
+:root[data-style='glas'] :is(.nvr-btn--primary, .nvr-mute):focus-visible {
   outline-color: var(--g-focus);
 }
 /* ---- from HAPulse styles/glas/material.css ---- */
@@ -771,112 +771,75 @@
   background: var(--g-warn-ink);
   vertical-align: 1px;
 }
-/* ---- Date and time (the camera page's window, J6): the month 17/22 600 between the arrows as accent chevrons in
-   circles 44, the weekdays 13/18 600 `label2`, the days circles of 44 with 20/25 — the chosen one prominent, today in
-   the accent ink, days before the retention `label3`; the time a field of K94 on its own row, below it "Heute" grey
-   and "Anzeigen" prominent as the foot's capsules 50 (§7.29) ---- */
-:root[data-style='glas'] .nvr-dt__head {
-  margin-bottom: 4px;
-}
-:root[data-style='glas'] .nvr-dt__nav {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: none;
-  color: var(--g-accent-ink);
-}
-:root[data-style='glas'] .nvr-dt__nav > svg {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.25;
-}
+/* ---- Date and time (the camera page's window, as in the app): the month 17/22 600 and its arrows, the weekdays
+   13/18 600, the days circles of 44 with 20/25 — the chosen one filled in the text's colour, today in the accent —, a
+   hairline, the time in large digits 28/34 and "Live" as a grey capsule 50 ---- */
 :root[data-style='glas'] .nvr-dt__month {
   color: var(--g-label);
   font: 600 17px / 22px var(--g-font);
 }
-:root[data-style='glas'] .nvr-dt__grid {
-  gap: 2px 0;
+:root[data-style='glas'] .nvr-dt__nav {
+  color: var(--g-accent-ink);
+}
+:root[data-style='glas'] .nvr-dt__nav:disabled,
+:root[data-style='glas'] .nvr-dt__d--off {
+  color: var(--g-label-3);
 }
 :root[data-style='glas'] .nvr-dt__wd {
-  padding: 6px 0;
   color: var(--g-label-2);
   font: 600 13px / 18px var(--g-font);
   letter-spacing: normal;
 }
 :root[data-style='glas'] .nvr-dt__d {
-  justify-self: center;
-  width: 100%;
-  max-width: 44px;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  color: var(--g-label);
   font: 400 20px / 25px var(--g-font);
   font-variant-numeric: tabular-nums;
 }
 :root[data-style='glas'] .nvr-dt__d--today {
-  box-shadow: none;
   color: var(--g-accent-ink);
+}
+:root[data-style='glas'] .nvr-dt__d--sel {
+  background: var(--g-label);
+  color: var(--bg-card);
   font-weight: 600;
 }
-:root[data-style='glas'] .nvr-dt__d--off {
-  color: var(--g-label-3);
+:root[data-style='glas'] .nvr-dt__d--today.nvr-dt__d--sel {
+  background: var(--g-prominent);
+  color: var(--g-on-prominent);
 }
-/* the chosen day keeps its fill under the pointer too (the package's hover tint would replace it) */
-:root[data-style='glas'] .nvr-dt__d.nvr-dt__d--sel {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+:root[data-style='glas'] .nvr-dt__timerow {
+  border-top: 0.5px solid var(--g-sep);
+  color: var(--g-label);
+  font: 400 17px / 22px var(--g-font);
 }
-:root[data-style='glas'] :is(.nvr-dt__nav, .nvr-dt__d):focus-visible {
-  outline: 2px solid var(--g-focus);
-  outline-offset: 2px;
+:root[data-style='glas'] .nvr-dt__time {
+  color: var(--g-label);
+  font: 700 28px / 34px var(--g-font);
+  font-variant-numeric: tabular-nums;
 }
-:root[data-style='glas'] .nvr-dt__foot {
-  flex-wrap: wrap;
-  gap: 10px;
-}
-:root[data-style='glas'] .nvr-dt__foot > .nvr-dt__time {
-  flex: 1 1 100%;
-  order: -1;
-}
-:root[data-style='glas'] .nvr-dt__foot > .nvr-btn {
-  flex: 1 1 0;
-  min-width: max-content;
-  min-height: 50px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 25px;
-  font: 600 17px / 22px var(--g-font);
-}
-:root[data-style='glas'] .nvr-dt__foot > .nvr-btn--ghost {
+:root[data-style='glas'] .nvr-dt__live {
   background: var(--g-fill);
   color: var(--g-label);
+  font: 600 17px / 22px var(--g-font);
 }
-:root[data-style='glas'] .nvr-dt__foot > .nvr-btn:focus-visible {
+:root[data-style='glas'] :is(.nvr-dt__nav, .nvr-dt__d, .nvr-dt__time, .nvr-dt__live):focus-visible {
   outline: 2px solid var(--g-focus);
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  :root[data-style='glas'] .nvr-dt__nav:hover {
+  :root[data-style='glas'] .nvr-dt__nav:hover:not(:disabled) {
     background: var(--g-hover);
   }
 
-  :root[data-style='glas'] .nvr-dt__d:hover:not(:disabled, .nvr-dt__d--sel) {
+  :root[data-style='glas'] .nvr-dt__d:hover:not(:disabled, .nvr-dt__d--sel, .nvr-dt__d--today) {
     background: var(--g-hover);
   }
 
-  :root[data-style='glas'] .nvr-dt__foot > .nvr-btn--ghost:hover {
+  :root[data-style='glas'] .nvr-dt__live:hover {
     background: var(--g-fill-2);
   }
 }
-@media (hover: none) {
-  :root[data-style='glas'] .nvr-dt__d:hover:not(:disabled, .nvr-dt__d--sel) {
-    background: none;
-  }
-}
 @media (forced-colors: active) {
-  :root[data-style='glas'] .nvr-dt__foot > .nvr-btn {
+  :root[data-style='glas'] .nvr-dt__live {
     border: 1px solid ButtonText;
   }
 

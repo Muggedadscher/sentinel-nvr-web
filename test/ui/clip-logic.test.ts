@@ -9,7 +9,7 @@ import {
   clipErrorKind,
   clipHints,
   clipLength,
-  clipProposal,
+  clipBegin,
   clipRangeForEvent,
   clipSetEdge,
   clipWays,
@@ -83,37 +83,17 @@ describe('clampClipRange', () => {
   });
 });
 
-describe('clipProposal (info-bar button)', () => {
-  const ev = { timestamp: NOW - 30 * MIN, startTs: NOW - 30 * MIN - 3 * S, endTs: NOW - 30 * MIN + 20 * S };
-  it('live: the last minute up to now − 10 s', () => {
-    expect(clipProposal({ live: true, playhead: null, now: NOW, events: [ev] })).toEqual({
-      from: NOW - 70 * S,
-      to: NOW - 10 * S,
-      open: false,
-    });
+describe('clipBegin (info-bar button)', () => {
+  it('playback: the clip starts at the picture, its end is on the line', () => {
+    expect(clipBegin({ playhead: NOW - 2 * H, now: NOW })).toEqual({ at: NOW - 2 * H, edge: 'to' });
   });
-  it('playback inside an event: that event', () => {
-    const r = clipProposal({ live: false, playhead: ev.timestamp + 5 * S, now: NOW, events: [ev] });
-    expect(r).toEqual({ ...clipRangeForEvent(ev, NOW), open: false });
+  it('live or in the last seconds: it ends at now − 10 s, its start is on the line', () => {
+    expect(clipBegin({ playhead: null, now: NOW })).toEqual({ at: NOW - 10 * S, edge: 'from' });
+    expect(clipBegin({ playhead: NOW - 3 * S, now: NOW })).toEqual({ at: NOW - 10 * S, edge: 'from' });
+    expect(clipBegin({ playhead: NOW - 15 * S, now: NOW })).toEqual({ at: NOW - 15 * S, edge: 'from' });
   });
-  it('playback outside events: position ± 30 s', () => {
-    const p = NOW - 2 * H;
-    expect(clipProposal({ live: false, playhead: p, now: NOW, events: [ev] })).toEqual({
-      from: p - 30 * S,
-      to: p + 30 * S,
-      open: false,
-    });
-  });
-  it('overlapping events: the newest one that contains the position', () => {
-    const a = { timestamp: NOW - 10 * MIN, endTs: NOW - 10 * MIN + 20 * S };
-    const b = { timestamp: NOW - 10 * MIN + 15 * S, endTs: NOW - 10 * MIN + 40 * S };
-    const r = clipProposal({ live: false, playhead: NOW - 10 * MIN + 16 * S, now: NOW, events: [a, b] });
-    expect(r.from).toBe(clipRangeForEvent(b, NOW).from);
-  });
-  it('near now: ±30 s is cut at now − 10 s; at the archive start at the oldest recording', () => {
-    expect(clipProposal({ live: false, playhead: NOW - 20 * S, now: NOW, events: [] }).to).toBe(NOW - 10 * S);
-    const old = NOW - 3 * H;
-    expect(clipProposal({ live: false, playhead: old + 5 * S, now: NOW, events: [], oldest: old }).from).toBe(old);
+  it('never before the oldest recording', () => {
+    expect(clipBegin({ playhead: NOW - 3 * H, now: NOW, oldest: NOW - 2 * H }).at).toBe(NOW - 2 * H);
   });
 });
 

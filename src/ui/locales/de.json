@@ -164,6 +164,8 @@
   "nvr.clip.to": "Bis",
   "nvr.clip.length": "Länge {d}",
   "nvr.clip.edgeHint": "Zeitleiste verschieben – die Linie setzt die Kante",
+  "nvr.clip.pullEnd": "Zeitleiste ziehen, bis der Clip enden soll",
+  "nvr.clip.pullStart": "Zeitleiste ziehen, bis der Clip beginnen soll",
   "nvr.clip.create": "Clip erstellen",
   "nvr.clip.preparing": "Wird vorbereitet … {pct} %",
   "nvr.clip.loading": "Wird geladen …",

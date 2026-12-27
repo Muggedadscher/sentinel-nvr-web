@@ -62,7 +62,8 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
 - **i18n:** components take a `t(key, vars)` + `locale` via `SentinelUiProvider`. `ui`
   ships the `nvr.*` dictionaries (`@sentinel-nvr/web/ui/locales/<code>.json`); hosts merge them.
 - **Camera page:** hosts render `<CameraPage …/>` with `header` (their page header, e.g.
-  `<CameraTitle/>` + actions) and `renderDatePicker` (their modal around `useDatePicker`).
+  `<CameraTitle/>` + actions) and `renderDatePicker` (their modal around `useDatePicker`,
+  which gives the window's `content` and `submit` for the host's confirm button).
   Everything visible inside comes from the package, so both consumers look identical.
   Optional `externalUrl` = this camera outside the app (Sentinel's public entry, no token): offered as "Open in
   Safari" when an iPhone/iPad Home-Screen app refuses Picture-in-Picture.
@@ -93,10 +94,8 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
   controls); the lens' motion `--nvr-ease`, `--nvr-dur` (with reduced motion the chosen tab's fill fades over in 200
   ms instead). The name and time in the header lie on the top gradient, which is dark in every theme: without
   `--nvr-ctl-fg` they are white. `header` as a function gets `(at, { live })`; pass both to `CameraTitle` (`live`, `at`) for the LIVE
-  badge or the picture's time next to the name. Clip mode (0.19.0): the clip bar floats as a card on the date chip's
-  surface hooks (`--nvr-float-bg`, `-filter`, `-shadow`, `-rim`; its text stays in `--text`/`--text-dim`, so that
-  surface must carry them), its edges are a segment with the `--nvr-seg-*` hooks (`.nvr-clipbar__edges[data-edge]`,
-  `data-was` = the edge before).
+  badge or the picture's time next to the name. Clip mode (0.25.0): the clip bar takes the
+  place of the tabs and filters above the timeline, in the package's card colours; the host has nothing to set.
 
 - **Glas** (0.21.0, opt-in; HAPulse leads the look, the package holds what both apps show): `applyAppearance({ theme,
   mode, accentHue, uiStyle, glassStrength, reduceTransparency })` from `@sentinel-nvr/web/glas` applies the classic theme

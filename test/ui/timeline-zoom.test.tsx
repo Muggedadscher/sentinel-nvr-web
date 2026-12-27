@@ -155,6 +155,40 @@ describe('VerticalTimeline zoom', () => {
     expect(Math.abs(centreAt(el, props.rangeEnd, PX0 * 1.7) - parked)).toBeLessThan(1000);
   });
 
+  it('a clip brings the timeline closer around its start, and back when it ends; a zoom by hand stays', () => {
+    const { props, el, zoomIn, now } = setup(false, 0);
+    const ts = now - 5 * 3600e3;
+    // a minute takes a quarter of the height
+    const near = VH / 4 / 60e3;
+    const clip = { from: ts, to: ts, edge: 'to' as const };
+    render({ ...props, hold: true, clip, jump: { ts, n: 1, span: 60e3 } });
+    expect(Math.abs(centreAt(el, props.rangeEnd, near) - ts)).toBeLessThan(1000);
+    render({ ...props, clip: null, jump: { ts, n: 1, span: 60e3 } });
+    expect(Math.abs(centreAt(el, props.rangeEnd, PX0) - ts)).toBeLessThan(1000);
+    // again, then zoomed by hand: the end of the clip leaves that scale
+    render({ ...props, hold: true, clip, jump: { ts, n: 2, span: 60e3 } });
+    act(() => {
+      zoomIn.click();
+    });
+    render({ ...props, clip: null, jump: { ts, n: 2, span: 60e3 } });
+    expect(Math.abs(centreAt(el, props.rangeEnd, near * 1.7) - ts)).toBeLessThan(1000);
+  });
+
+  it('a jump is done once: a zoom after scrolling away does not go back to it', () => {
+    const { props, el, zoomIn, now } = setup(false, 0);
+    const jump = { ts: now - 5 * 3600e3, n: 1 };
+    render({ ...props, jump });
+    act(() => {
+      el.scrollTop = el.scrollTop + 600;
+      el.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+    const parked = centreAt(el, props.rangeEnd, PX0);
+    act(() => {
+      zoomIn.click();
+    });
+    expect(Math.abs(centreAt(el, props.rangeEnd, PX0 * 1.7) - parked)).toBeLessThan(1000);
+  });
+
   /** a touch event with fingers this far apart (jsdom has no TouchEvent constructor data) */
   const fingers = (el: HTMLElement, type: string, ...ys: number[]) => {
     const e = new Event(type, { bubbles: true, cancelable: true });
