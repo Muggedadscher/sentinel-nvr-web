@@ -12,6 +12,8 @@ are listed in the README compatibility table.
   camera listens, then the button is white with rings that follow the own voice and the info bar says "Live · Microphone
   on". Another tap, a recording, another camera, a hidden tab or leaving the page switches it off. The browser asks for
   the microphone at the first tap; it needs https, and the page says so when it cannot begin.
+- The sound button no longer turns orange when the sound is on: its symbol says so, as in the native app, and the filled
+  circle is left to the open microphone.
 - `PlayerController.setTalk(on)`, `onVoice(cb)`, `PlayerState.talk`, `onTalkFail`; `TalkRings` and `talkNote` for a host's
   own button. When live runs without WebRTC, a tap asks once more for WebRTC with the smaller picture phones get.
 
