@@ -15,12 +15,14 @@ export function dateChipNav(
 /** Info-bar status: label, plus " · [day ]hh:mm:ss" of the playhead while not live. Recorded playback on the
  *  MSE / native fallback (relay failed twice) says so — no time-lapse scrubbing there, full-res segments. */
 export function stageStatus(
-  ps: Pick<PlayerState, 'live' | 'label' | 'playhead'> & Partial<Pick<PlayerState, 'transport'>>,
+  ps: Pick<PlayerState, 'live' | 'label' | 'playhead'> & Partial<Pick<PlayerState, 'transport' | 'talk'>>,
   t: TFn,
   locale: string,
   loadError = false,
   now: number = Date.now(),
 ): string {
+  // said in words, not only by the white button: the microphone is on
+  if (ps.live && !loadError && ps.talk === 'on') return `${t('nvr.cameras.live')} · ${t('nvr.talk.on')}`;
   let label = loadError ? t('nvr.error.loadFailed') : ps.label ? t(`nvr.player.${ps.label}`) : '';
   if (!ps.live && !loadError && label && (ps.transport === 'mse' || ps.transport === 'native'))
     label += ` (${t('nvr.player.fallbackMode')})`;

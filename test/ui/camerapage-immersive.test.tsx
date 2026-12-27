@@ -19,11 +19,15 @@ import type { PlayerState } from '../../src/player';
 
 let emit: ((s: PlayerState) => void) | null = null;
 const skips: number[] = [];
+let talks: boolean[] = [];
+let talkFail: ((why: string) => void) | null = null;
+let voice: ((v: number) => void) | null = null;
 vi.mock('../../src/player', () => ({
   PlayerController: class {
     camId = '';
-    constructor(_c: unknown, opts: { onState: (s: PlayerState) => void }) {
+    constructor(_c: unknown, opts: { onState: (s: PlayerState) => void; onTalkFail: (why: string) => void }) {
       emit = opts.onState;
+      talkFail = opts.onTalkFail;
     }
     attach() {
       /* no dom */
@@ -36,6 +40,13 @@ vi.mock('../../src/player', () => ({
     }
     setClips() {
       /* */
+    }
+    setTalk(on: boolean) {
+      talks.push(on);
+    }
+    onVoice(cb: (v: number) => void) {
+      voice = cb;
+      return () => (voice = null);
     }
     skip(ms: number) {
       skips.push(ms);
@@ -96,6 +107,7 @@ const state = (s: Partial<PlayerState>): PlayerState => ({
   paused: false,
   transport: 'webrtc',
   muted: true,
+  talk: 'off',
   ...s,
 });
 
@@ -142,6 +154,7 @@ afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = '';
   emit = null;
+  talks = [];
 });
 
 describe('CameraPage appearance', () => {
@@ -306,5 +319,54 @@ describe('header info and the badge next to the name', () => {
     expect(div.querySelector('.nvr-cam__badge')).toBeNull();
     expect(div.querySelector('.nvr-cam__name')).toBeNull();
     root.unmount();
+  });
+});
+
+describe('talking to the person at the camera', () => {
+  const show = async (s: Partial<PlayerState>) => act(async () => emit!(state(s)));
+
+  it('the button is there only for a camera with a speaker', async () => {
+    for (const intercom of [undefined, false, true]) {
+      const { div, root } = await render(page({ intercom }));
+      expect(!!div.querySelector('.nvr-mic')).toBe(!!intercom);
+      act(() => root.unmount());
+    }
+  });
+
+  it('off, connecting, on (rings, in words), pale in a recording', async () => {
+    const { div, root } = await render(page({ intercom: true }));
+    const mic = () => div.querySelector<HTMLButtonElement>('.nvr-mic')!;
+    const text = () => div.querySelector('.nvr-stage-title')!.textContent;
+    await show({});
+    act(() => mic().click());
+    expect(talks).toEqual([true]);
+    await show({ talk: 'connecting' });
+    expect([mic().dataset.state, mic().getAttribute('aria-pressed')]).toEqual(['connecting', 'false']);
+    expect(div.querySelector('.nvr-stage--talk')).not.toBeNull();
+    await show({ talk: 'on' });
+    expect(text()).toBe('nvr.cameras.live · nvr.talk.on');
+    act(() => voice!(0.4));
+    expect(div.querySelector<HTMLElement>('.nvr-talkrings')!.style.getPropertyValue('--nvr-voice')).toBe('0.40');
+    act(() => mic().click());
+    expect(talks).toEqual([true, false]);
+    await show({ live: false, label: 'playing', playhead: Date.now() - 60_000, transport: 'relay' });
+    expect(mic().disabled).toBe(true);
+    act(() => root.unmount());
+  });
+
+  it('says why it did not begin; the next tap takes the note away', async () => {
+    const { div, root } = await render(page({ intercom: true }));
+    const note = () => div.querySelector('.nvr-pipnote')?.textContent;
+    for (const [why, says] of [
+      ['denied', 'nvr.talk.micOff. nvr.talk.micOffWeb'],
+      ['insecure', 'nvr.talk.needsHttps'],
+      ['timeout', 'nvr.talk.failed'],
+    ]) {
+      act(() => talkFail!(why!));
+      expect(note()).toBe(says);
+    }
+    act(() => div.querySelector<HTMLButtonElement>('.nvr-mic')!.click());
+    expect(note()).toBeUndefined();
+    act(() => root.unmount());
   });
 });

@@ -53,7 +53,7 @@ import {
   type SentinelEvent,
   type SentinelEventClass,
 } from '../../api';
-import { PlayerController, rlog, type PlayerState } from '../../player';
+import { PlayerController, rlog, type PlayerState, type TalkFailure } from '../../player';
 import { isIosHomeScreenApp, outsideAppHref } from '../outside';
 import { useMediaQuery } from '../media';
 import { useSentinelUi } from '../context';
@@ -77,6 +77,7 @@ import {
 } from '../clip-logic';
 import { ClassBadge, classLabel } from './ClassBadge';
 import { ClipBar } from './ClipBar';
+import { TalkButton, talkNote } from './Talk';
 import { EventList } from './EventList';
 import { VerticalTimeline, type ScrubHandlers } from './VerticalTimeline';
 
@@ -89,6 +90,7 @@ const IDLE: PlayerState = {
   paused: false,
   transport: 'none',
   muted: true,
+  talk: 'off',
 };
 /** keep in step with ui.css ("an upright tablet") */
 const UPRIGHT_TABLET = '(min-width: 700px) and (orientation: portrait)';
@@ -108,6 +110,8 @@ export interface CameraPageProps {
   camId: string;
   /** display name (falls back to the id while the camera list loads) */
   name: string;
+  /** the camera has a speaker (`SentinelCamera.intercom`): a microphone button to talk to the person there */
+  intercom?: boolean | undefined;
   /** retention floor = `stats.earliest` (no day older than this is requested) */
   earliest?: number | undefined;
   /** deep link: playback start (ms) and the event to poster */
@@ -218,6 +222,13 @@ export function CameraPage(p: CameraPageProps) {
     const i = setTimeout(() => setPipNote(null), 15000);
     return () => clearTimeout(i);
   }, [pipNote]);
+  // talking did not begin: why
+  const [talkFail, setTalkFail] = useState<TalkFailure | null>(null);
+  useEffect(() => {
+    if (!talkFail) return;
+    const i = setTimeout(() => setTalkFail(null), 15000);
+    return () => clearTimeout(i);
+  }, [talkFail]);
   const onPip = useCallback(() => {
     const c = ctl.current;
     if (!c) return;
@@ -343,6 +354,7 @@ export function CameraPage(p: CameraPageProps) {
         await ensureDay(todayStart(), true);
         return mergedNow().clips;
       },
+      onTalkFail: setTalkFail,
       storagePrefix: p.storagePrefix,
       brand: p.brand,
     });
@@ -369,6 +381,7 @@ export function CameraPage(p: CameraPageProps) {
     setClip(null);
     setClipEdge(null);
     setLoadError(false);
+    setTalkFail(null);
     loading.current.clear();
     if (!startAt) {
       c.posterFromSnapshot(lastTileSnapshot(camId));
@@ -707,10 +720,22 @@ export function CameraPage(p: CameraPageProps) {
         <div className="nvr-cam__left">
           <div className="nvr-card nvr-stage-card">
             <div className="nvr-stage-wrap">
-              <div className="nvr-stage" ref={stage}>
+              <div className={'nvr-stage' + (ps.talk !== 'off' ? ' nvr-stage--talk' : '')} ref={stage}>
                 <video ref={video} playsInline autoPlay muted crossOrigin={cors} className="nvr-stage__video" />
                 <img ref={img} crossOrigin={cors} className="nvr-stage__video nvr-stage__img hidden" alt="" />
                 <canvas ref={freeze} className="nvr-stage__video nvr-stage__freeze hidden" />
+                {p.intercom && (
+                  <TalkButton
+                    state={ps.talk}
+                    disabled={!ps.live}
+                    onToggle={(on) => {
+                      setTalkFail(null);
+                      ctl.current?.setTalk(on);
+                    }}
+                    onVoice={(cb) => ctl.current?.onVoice(cb)}
+                    t={t}
+                  />
+                )}
                 {!mjpeg && (
                   <button
                     type="button"
@@ -806,6 +831,19 @@ export function CameraPage(p: CameraPageProps) {
                 </button>
               </span>
             </div>
+            {talkFail && (
+              <div className="nvr-pipnote" role="status">
+                <span>{talkNote(talkFail, t)}</span>
+                <button
+                  type="button"
+                  className="nvr-iconbtn nvr-pipnote__close"
+                  aria-label={t('nvr.player.dismiss')}
+                  onClick={() => setTalkFail(null)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
             {pipNote && (
               <div className="nvr-pipnote" role="status">
                 <span>{t(pipNote === 'homescreen' ? 'nvr.player.pipHomeScreen' : 'nvr.player.pipUnsupported')}</span>

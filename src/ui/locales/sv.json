@@ -186,5 +186,12 @@
   "nvr.clip.failed": "Klippet kunde inte skapas",
   "nvr.clip.oldServer": "Den här Sentinel-servern kan inte skapa klipp än",
   "nvr.clip.eventRunning": "Händelsen pågår fortfarande – klippet slutar nu",
-  "nvr.clip.tooLarge": "För stort för att dela här – spara det i Safari"
+  "nvr.clip.tooLarge": "För stort för att dela här – spara det i Safari",
+  "nvr.talk.speak": "Prata",
+  "nvr.talk.connecting": "Ansluter",
+  "nvr.talk.on": "Mikrofonen på",
+  "nvr.talk.failed": "Det går inte att prata just nu",
+  "nvr.talk.micOff": "Mikrofonen är av",
+  "nvr.talk.micOffWeb": "Tillåt den här sidan att använda mikrofonen i webbläsaren, sedan kan du prata.",
+  "nvr.talk.needsHttps": "För att prata måste sidan öppnas via https."
 }

@@ -186,5 +186,12 @@
   "nvr.clip.failed": "Impossible de créer le clip",
   "nvr.clip.oldServer": "Ce serveur Sentinel ne peut pas encore créer de clips",
   "nvr.clip.eventRunning": "Événement en cours – le clip se termine maintenant",
-  "nvr.clip.tooLarge": "Trop volumineux pour être partagé ici – enregistrez-le dans Safari"
+  "nvr.clip.tooLarge": "Trop volumineux pour être partagé ici – enregistrez-le dans Safari",
+  "nvr.talk.speak": "Parler",
+  "nvr.talk.connecting": "Connexion",
+  "nvr.talk.on": "Micro activé",
+  "nvr.talk.failed": "Impossible de parler pour le moment",
+  "nvr.talk.micOff": "Le micro est désactivé",
+  "nvr.talk.micOffWeb": "Autorise cette page à utiliser le micro dans ton navigateur, tu pourras alors parler.",
+  "nvr.talk.needsHttps": "Pour parler, la page doit être ouverte en https."
 }

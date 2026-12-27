@@ -186,5 +186,12 @@
   "nvr.clip.failed": "The clip could not be created",
   "nvr.clip.oldServer": "This Sentinel server cannot create clips yet",
   "nvr.clip.eventRunning": "Event still running – the clip ends now",
-  "nvr.clip.tooLarge": "Too large to share here – save it in Safari"
+  "nvr.clip.tooLarge": "Too large to share here – save it in Safari",
+  "nvr.talk.speak": "Talk",
+  "nvr.talk.connecting": "Connecting",
+  "nvr.talk.on": "Microphone on",
+  "nvr.talk.failed": "Talking isn’t possible right now",
+  "nvr.talk.micOff": "Microphone is off",
+  "nvr.talk.micOffWeb": "Allow this page to use the microphone in your browser, then you can talk.",
+  "nvr.talk.needsHttps": "To talk, the page has to be opened over https."
 }

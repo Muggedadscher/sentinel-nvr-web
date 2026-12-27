@@ -29,6 +29,7 @@ import {
   STILL_CAP_MS,
   SWAP_MS,
 } from './stills';
+import { SentinelTalk, type TalkFailure, type TalkState } from './talk';
 import { DEAD_POLLS, relayFailure, relayPlayhead, relayPosVerdict, startVerdict } from './relaystate';
 
 /** `label` is an i18n key suffix: nvr.player.<label> */
@@ -46,6 +47,8 @@ export interface PlayerState {
   paused: boolean;
   transport: 'webrtc' | 'mse' | 'mjpeg' | 'relay' | 'native' | 'none';
   muted: boolean;
+  /** the microphone goes to the camera's speaker (`setTalk`); `connecting` until the server has opened it */
+  talk: TalkState;
 }
 export interface PlayerRefs {
   video: HTMLVideoElement;
@@ -56,6 +59,8 @@ export interface PlayerRefs {
 export interface PlayerOptions {
   onState: (s: PlayerState) => void;
   onClipsRefresh: () => Promise<Clip[]>;
+  /** `setTalk(true)` could not begin, or the talk broke off for good */
+  onTalkFail?: (why: TalkFailure) => void;
   /** localStorage key prefix for the remembered stage aspect per camera (default 'snvr-ar-'). */
   storagePrefix?: string;
   /** telemetry brand tag written into api/clientlog lines (default 'web'). */
@@ -189,6 +194,13 @@ export class PlayerController {
   } | null = null;
   // live session (W) + live MSE (L)
   private w: WebRtcSession | undefined;
+  /** live asks for the smaller picture (the server's compat path), see setTalk */
+  private liveCompat = false;
+  private talk = new SentinelTalk({
+    onState: () => this.emit(),
+    onFail: (why) => this.opts.onTalkFail?.(why),
+    onMicrophone: () => this.talkStream(),
+  });
   private L = {
     active: false,
     ms: null as MediaSource | null,
@@ -369,6 +381,7 @@ export class PlayerController {
 
   destroy(): void {
     this.openEnd('leave');
+    this.talk.stop();
     this.destroyed = true;
     // no path may (re)start a stream on a destroyed controller: the 1-s live
     // restart timer, a pending async load in the host, a visibility change …
@@ -432,6 +445,8 @@ export class PlayerController {
   }
   /** Stop every stream and clear the stage (camera switch): no picture of the old camera stays. */
   private stopStreams(): void {
+    this.talk.stop();
+    this.liveCompat = false;
     this.chaseAbort();
     if (this.liveRestartT) {
       clearTimeout(this.liveRestartT);
@@ -535,6 +550,7 @@ export class PlayerController {
       paused: this.recPaused || (this.v.paused && !this.live && !this.rw?.active),
       transport: this.transport,
       muted: this.v.muted,
+      talk: this.talk.state,
     });
   }
   clipIndexFor(ts: number): number {
@@ -607,6 +623,7 @@ export class PlayerController {
         this.markerCheck(w);
       }
       if (this.rwAwaitStart) this.startAtFirstFrame();
+      if (this.live) this.talk.pictures();
       try {
         v.requestVideoFrameCallback(tick);
       } catch {
@@ -913,6 +930,7 @@ export class PlayerController {
   // ---- LIVE ---------------------------------------------------------------------------
   goLive(): void {
     if (!this.camId || this.destroyed) return;
+    if (this.talk.state === 'off') this.liveCompat = false;
     this.chaseAbort();
     this.freezeShow(true);
     this.exitLiveState();
@@ -962,6 +980,7 @@ export class PlayerController {
   private webrtcTeardown(): void {
     this.w?.stop();
     this.w = undefined;
+    this.talk.setStream(undefined);
   }
   private liveStartWebrtc(): void {
     if (this.destroyed) return;
@@ -982,9 +1001,10 @@ export class PlayerController {
     }
     this.v.removeAttribute('src');
     this.setMjpeg(false);
+    let talkPc: RTCPeerConnection | undefined; // a session may set its connection up a second time
     const s = new WebRtcSession(
       this.api,
-      { camId: this.camId, mode: 'live' },
+      { camId: this.camId, mode: 'live', ...(this.liveCompat ? { compat: true } : {}) },
       {
         onPhase: (p) => {
           if (this.w === s) this.openMark(p);
@@ -992,6 +1012,10 @@ export class PlayerController {
         onStream: (ms) => {
           if (!this.live || this.w !== s) return;
           this.openMark('track');
+          if (talkPc !== s.pc) {
+            talkPc = s.pc;
+            this.talk.setStream(s);
+          }
           this.setMjpeg(false);
           this.v.muted = !this.soundOn;
           try {
@@ -1014,6 +1038,7 @@ export class PlayerController {
             since: Date.now(),
           };
         },
+        onTalk: (on, error) => this.talk.answer(s, on, error),
         onFail: () => {
           if (this.w === s) this.liveFallbackMse();
         },
@@ -1038,6 +1063,7 @@ export class PlayerController {
       const W = this.liveWd;
       if (q !== W.last) {
         W.last = q;
+        this.talk.pictures(); // browsers without requestVideoFrameCallback
         if (now > W.at) W.at = now;
         if (now - W.since > 30000) {
           this.L.restarts = 0;
@@ -1076,6 +1102,15 @@ export class PlayerController {
   private liveFallbackMse(): void {
     this.webrtcTeardown();
     if (!this.live) return;
+    // a voice needs WebRTC: the smaller picture may get through where the full one did not
+    if (this.talk.state !== 'off') {
+      if (!this.liveCompat) {
+        this.liveCompat = true;
+        this.liveStartWebrtc();
+        return;
+      }
+      this.talk.fail('live');
+    }
     try {
       this.v.srcObject = null;
     } catch {
@@ -1325,6 +1360,7 @@ export class PlayerController {
   }
   private recWebrtcStart(ts: number): void {
     if (this.destroyed) return;
+    this.talk.stop();
     this.v.onloadedmetadata = null;
     this.freezeShow(true);
     this.posterShow(ts);
@@ -1939,6 +1975,7 @@ export class PlayerController {
     if (this.destroyed) return;
     this.scrubPaused = false; // the jump decides from here
     const idx0 = this.clipIndexFor(ts);
+    if (idx0 >= 0) this.talk.stop(); // the picture leaves live
     if (this.recWebrtcOk()) {
       this.chaseAbort();
       if (idx0 < 0) {
@@ -2398,6 +2435,36 @@ export class PlayerController {
     this.emit();
     return this.rate;
   }
+  /** Talk to the person at the camera (`SentinelCamera.intercom`), only while live. The door's sound comes on with it.
+   *  Ends with a recording, a hidden tab, another camera and `destroy`; fails through `onTalkFail`. Call it in the tap
+   *  itself: the browser may ask for the microphone. */
+  setTalk(on: boolean): void {
+    if (!on) {
+      this.talk.stop();
+      return;
+    }
+    if (!this.live || this.destroyed || !this.camId) return;
+    if (!this.soundOn) this.setSound(true);
+    this.talk.start();
+  }
+  /** Live runs without WebRTC (it got no picture through, seen over a slow way on big screens): once more with the
+   *  smaller picture that phones get. */
+  private talkStream(): void {
+    if (this.v.paused) this.safePlay(); // opening the microphone may have paused it
+    if (!this.live || this.w) return;
+    if (!window.RTCPeerConnection || !window.WebSocket) {
+      this.talk.fail('live');
+      return;
+    }
+    this.liveCompat = true;
+    if (this.transport === 'mjpeg') this.freezeFromImage(this.img, true, false, 'mjpeg');
+    else this.freezeShow(true);
+    this.liveStartWebrtc();
+  }
+  /** The own voice's loudness, 0…1, while talking (not in the state: about ten times a second). */
+  onVoice(cb: (voice: number) => void): () => void {
+    return this.talk.onVoice(cb);
+  }
   setSound(on: boolean): void {
     this.soundOn = on;
     this.v.muted = !on || (!!this.rw?.active && this.rate !== 1);
@@ -2644,6 +2711,7 @@ export class PlayerController {
   private hiddenTs: number | null = null;
   private onVisibility(): void {
     if (document.visibilityState === 'hidden') {
+      this.talk.stop();
       // don't pin a camera stream in the background; live is simply restarted on return
       if (this.live) {
         this.hiddenTs = null;
