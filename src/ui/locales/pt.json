@@ -164,6 +164,8 @@
   "nvr.clip.to": "Até",
   "nvr.clip.length": "Duração {d}",
   "nvr.clip.edgeHint": "Desloca a linha do tempo – a linha define o limite",
+  "nvr.clip.pullEnd": "Desloca a linha do tempo até onde o clip deve terminar",
+  "nvr.clip.pullStart": "Desloca a linha do tempo até onde o clip deve começar",
   "nvr.clip.create": "Criar clip",
   "nvr.clip.preparing": "A preparar … {pct} %",
   "nvr.clip.loading": "A carregar …",

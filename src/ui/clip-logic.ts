@@ -1,6 +1,6 @@
 /**
- * DOM-free rules of the clip download (camera page "Download clip"): the range an event gives, the range the info-bar
- * button proposes, the bounds, setting an edge, what the loaded recordings say about a range, and which way the finished
+ * DOM-free rules of the clip download (camera page "Download clip"): the range an event gives, where the info-bar
+ * button begins, the bounds, setting an edge, what the loaded recordings say about a range, and which way the finished
  * file reaches the viewer. The plugin cuts the clip (`api/export`, plugin with `features: ["export"]`).
  */
 import { sentinelClipRuns, sentinelDuration, type SentinelClip, type SentinelEvent } from '../api';
@@ -14,10 +14,8 @@ export const CLIP_PAD_MS = 5_000;
 export const CLIP_LEAD_MS = 10_000;
 /** The plugin cuts `to` to "now − 10 s" (the newest fragment is still being written). */
 export const CLIP_LIVE_EDGE_MS = 10_000;
-/** Info-bar proposal around the playback position (± this). */
-export const CLIP_AROUND_MS = 30_000;
-/** Info-bar proposal while live: the last minute. */
-export const CLIP_LIVE_MS = 60_000;
+/** The time the timeline shows closer when a clip is begun: it has no length yet, about a minute to pull. */
+export const CLIP_BEGIN_MS = 60_000;
 /** Gaps shorter than this are no gap (the recording band draws them as one run, too). */
 export const CLIP_GAP_MS = 2_000;
 /** Largest file loaded into the page for "Share" / a Home-Screen app (a blob plus its File copy live in the tab). */
@@ -72,33 +70,23 @@ export function clampClipRange(
 }
 
 /**
- * What the info-bar button proposes: the event the playback position lies in (newest first), else the position
- * ± 30 s, live the last minute — then `clampClipRange`.
+ * What the info-bar button begins: the clip starts at the picture and its end is on the line, to be pulled from there.
+ * At the live end nothing lies ahead: there it ends now and its start is pulled. No length yet (`from` = `to`).
  */
-export function clipProposal(s: {
-  live: boolean;
-  /** playback position (ms), null when unknown */
+export function clipBegin(s: {
+  /** playback position (ms), null when live or unknown */
   playhead: number | null;
   now: number;
-  events: readonly Pick<SentinelEvent, 'timestamp' | 'startTs' | 'endTs' | 'open'>[];
   oldest?: number | undefined;
-}): ClipRange & { open: boolean } {
-  const hi = s.now - CLIP_LIVE_EDGE_MS;
-  if (s.live || s.playhead == null) {
-    return { ...clampClipRange({ from: hi - CLIP_LIVE_MS, to: hi }, s), open: false };
-  }
-  const p = s.playhead;
-  let hit: (ClipRange & { open: boolean }) | null = null;
-  let hitTs = -Infinity;
-  for (const e of s.events) {
-    const r = clipRangeForEvent(e, s.now);
-    if (p >= r.from && p <= r.to && e.timestamp > hitTs) {
-      hit = r;
-      hitTs = e.timestamp;
-    }
-  }
-  if (hit) return { ...clampClipRange(hit, s), open: hit.open };
-  return { ...clampClipRange({ from: p - CLIP_AROUND_MS, to: p + CLIP_AROUND_MS }, s), open: false };
+}): { at: number; edge: ClipEdge } {
+  const end = s.now - CLIP_LIVE_EDGE_MS;
+  const at = Math.max(Math.min(s.playhead ?? end, end), s.oldest ?? -Infinity);
+  return { at, edge: end - at < CLIP_LIVE_EDGE_MS ? 'from' : 'to' };
+}
+
+/** Shorter than a second: begun, not pulled yet (and nothing the plugin would export). */
+export function clipEmpty(r: ClipRange): boolean {
+  return r.to - r.from < 1000;
 }
 
 /**
@@ -154,7 +142,7 @@ export function clipHints(r: ClipRange, clips: readonly SentinelClip[], now: num
     noRecording,
     gaps: !noRecording && cov.gaps.length > 0,
     endsAt,
-    canCreate: !tooLong && !noRecording && r.to - r.from >= 1000 && r.from < hi,
+    canCreate: !tooLong && !noRecording && !clipEmpty(r) && r.from < hi,
   };
 }
 

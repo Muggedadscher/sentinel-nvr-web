@@ -4,6 +4,43 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.25.0 — 2026-12-27
+
+The camera page follows HAPulse's native app.
+
+- Timeline: one bar per event, as long as the event, on a calm grey recording band; several close together are one bar
+  over their whole span with their number (`groupSpan`). Movement is drawn only where its length can be seen (12 px and
+  more), beside the band. Each event's class badges and its picture sit on one line; which events get a picture depends
+  on the scale only (`picturedGroups`), so none comes or goes while scrolling. The time on the line is a white capsule
+  and names yesterday or the date on another day; the ruler names the day at midnight. Neighbouring bars never touch
+  (`groupBars`), and on a 12-hour clock the ruler writes "8 AM" and "8:30 AM" (`fmtAxisTime`).
+- Two fingers zoom the timeline around the line (the page itself does not zoom there). The + and − buttons stay for a
+  mouse, the keyboard and a screen reader; with fingers they are out of sight. They stand left of the thumbnails and no
+  longer cover the time on one of them.
+- "Live" is a capsule at the bottom right, in both tabs, only while a recording shows. The date chip keeps its colour
+  while a recording plays.
+- An upright tablet (700 px and wider, portrait) shows the picture on top and below it the timeline and the events side
+  by side, without tabs. New optional host hook `--nvr-host-rows`: the height of the host's own rows above and below
+  the page (default 160 px). A phone across shows only the picture with the header and the controls.
+- ±15 s are round arrows with their number. The arrow keys jump 15 s like the buttons (before: 10 s; with Shift still
+  60 s) and do nothing forward while live.
+- Clip mode begins at the picture: the end stands on the line and is pulled with the timeline, which comes closer for it;
+  at the live end it is the start that is pulled. The clip bar stands above the timeline in place of tabs and filters:
+  "From" and "To" as two fields, the length, Cancel and Create. Before, it proposed two minutes around the picture. New
+  keys `nvr.clip.pullEnd` and `nvr.clip.pullStart` in all 7 locales. `clipProposal`, `data-edge` and `data-was` are gone.
+- The date window is tidier: the month on the left, both arrows on the right, only the weeks the month needs, today
+  tinted, the chosen day filled, the time in large digits, "Live" as its own button. A time in the future becomes now.
+  **Hosts:** `useDatePicker` now returns `{ content, submit }` (before: `grid`, `footer`, `submit`, `goToday`); the host's
+  window needs its own confirm button that calls `submit`.
+- The controls over the picture sit on the darker clear glass, so their text stays readable on a bright picture.
+- The actions below the picture are larger and in the text colour; an active one only changes the colour of its symbol.
+- Zooming the timeline after a jump no longer scrolls back to the place jumped to.
+- The status row no longer repeats the camera's name. The class filters stand in the order of importance. Choosing a
+  day scrolls the list of events to it.
+- Without the relay (MSE, native playback) a tap or a two-finger zoom on the timeline paused the video for good; it now
+  runs on.
+- The hook `--nvr-float-accent` is gone (nothing uses it).
+
 ## 0.24.0 — 2026-12-22
 
 - New event class `ring`: the doorbell was pressed (plugin with feature `ring`). It has a bell badge in `--nvr-c-ring`

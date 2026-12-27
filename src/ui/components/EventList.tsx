@@ -1,6 +1,6 @@
 /** Event list (camera page "Events" tab): newest first over all loaded days, a day header at every day change. */
-import { Fragment } from 'react';
-import { Download } from 'lucide-react';
+import { Fragment, useEffect, useRef } from 'react';
+import { ArrowDownToLine } from 'lucide-react';
 import {
   sentinelDuration,
   sentinelEventHidden,
@@ -18,6 +18,7 @@ export function EventList({
   filterOff,
   onPick,
   onClip,
+  toDay,
 }: {
   camId: string;
   events: SentinelEvent[];
@@ -25,8 +26,23 @@ export function EventList({
   onPick: (ev: SentinelEvent) => void;
   /** "Event as clip" next to each row (only when the plugin can export clips) */
   onClip?: ((ev: SentinelEvent) => void) | undefined;
+  /** a day was chosen (`n` = each time anew): the list scrolls to it */
+  toDay?: { ts: number; n: number } | null | undefined;
 }) {
   const { client, t, locale } = useSentinelUi();
+  const list = useRef<HTMLDivElement>(null);
+  const day = toDay ? new Date(toDay.ts).toDateString() : '';
+  useEffect(() => {
+    const el = list.current;
+    const row = day ? el?.querySelector<HTMLElement>(`[data-day="${day}"]`) : null;
+    // the day's header is sticky, so its place says nothing: the row after it does
+    const first = row?.nextElementSibling;
+    if (el && row && first)
+      el.scrollTop +=
+        first.getBoundingClientRect().top - el.getBoundingClientRect().top - row.getBoundingClientRect().height;
+    // only for a new choice, not when the list grows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toDay?.n]);
   const evs = events
     .filter((e) => !sentinelEventHidden(e, filterOff))
     .slice()
@@ -34,14 +50,18 @@ export function EventList({
   if (!evs.length) return <p className="nvr-muted nvr-evlist__empty">{t('nvr.events.none')}</p>;
   let lastDay = '';
   return (
-    <div className="nvr-evlist">
+    <div className="nvr-evlist" ref={list}>
       {evs.map((ev) => {
         const d = new Date(ev.timestamp).toDateString();
         const head = d !== lastDay;
         lastDay = d;
         return (
           <Fragment key={ev.id}>
-            {head && <div className="nvr-evlist__day nvr-data">{fmtDay(ev.timestamp, locale)}</div>}
+            {head && (
+              <div className="nvr-evlist__day" data-day={d}>
+                {fmtDay(ev.timestamp, locale)}
+              </div>
+            )}
             <div className={'nvr-evrow-wrap' + (onClip ? ' nvr-evrow-wrap--clip' : '')}>
               <button type="button" className="nvr-evrow" onClick={() => onPick(ev)}>
                 <img className="nvr-evrow__img" src={client.eventThumbUrl(camId, ev.timestamp)} alt="" loading="lazy" />
@@ -63,7 +83,7 @@ export function EventList({
                   title={t('nvr.clip.event')}
                   onClick={() => onClip(ev)}
                 >
-                  <Download size={16} />
+                  <ArrowDownToLine size={16} />
                 </button>
               )}
             </div>

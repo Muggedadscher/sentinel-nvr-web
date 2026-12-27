@@ -10,6 +10,13 @@ export function fmtTime(ts: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(ts);
 }
 
+/** A time on the timeline's axis: "08:30"; a 12-hour clock as short as calendars write it ("8 AM", "8:30 AM"). */
+export function fmtAxisTime(ts: number, locale: string): string {
+  if (!new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12) return fmtTime(ts, locale);
+  const minute = new Date(ts).getMinutes() ? ('2-digit' as const) : undefined;
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute }).format(ts);
+}
+
 /**
  * Day in front of a time where "HH:MM" alone is ambiguous: '' on the viewer's today (and for a clock running a bit
  * ahead), the locale's word for yesterday ("gestern", "yesterday", "i går" — Intl, no dictionary key), else a short

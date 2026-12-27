@@ -18,6 +18,8 @@
  * hero, classic segment) left the first part. That part is now the base the immersive rules sit on; the check stays,
  * so the immersive rules keep their scope.
  * 0.24.0 added the doorbell class on purpose: its colour token `--nvr-c-ring` and badge `.nvr-cbadge--ring`.
+ * 0.25.0 rewrote the timeline on purpose (bars on a calm band) and added the upright tablet and the phone across, where
+ * the card is fixed: it fills the screen there, still opaque, so iOS takes it for the top bar as before.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -26,9 +28,19 @@ import { resolve } from 'node:path';
 
 // vitest runs from the package root
 const CSS = readFileSync(resolve('src/ui/ui.css'));
-const DEFAULT_BYTES = 43486;
-const DEFAULT_SHA256 = '9550e02e7abb57063d15ff07c27049431d530f7c7871a4b2e3209d3e01419fae';
+const DEFAULT_BYTES = 42720;
+const DEFAULT_SHA256 = 'a061cccbbb6c42ee264b555892d6d8fc5c143d4ee59f555118f5e15a69867b97';
 const SCOPE = "[data-nvr-appearance='immersive']";
+/** where the page owns the screen with the picture on top: phones, and a small tablet across */
+const PHONE = '@media (max-width: 699px), (max-width: 899px) and (orientation: landscape)';
+/** the rules that are not only for the upright tablet or the phone across (their own layouts) */
+const phone = (rules: { within: string[] }[]) =>
+  rules.filter(
+    (r) =>
+      !r.within.some(
+        (w) => w === '@media (min-width: 700px) and (orientation: portrait)' || w.includes('(max-height: 500px)'),
+      ),
+  );
 /** classes CameraTitle renders only with `live`/`at` */
 const NEW_PROP_CLASS = /^\.nvr-cam__(?:name|badge)(?:--[a-z]+)?(?![\w-])/;
 
@@ -196,20 +208,26 @@ describe('ui.css: the immersive appearance is an addition', () => {
   it('phones: the picture card is sticky, no other rule positions it (iOS 26 takes it for the top bar, 0.19.1)', () => {
     const pos = setting('nvr-stage-card', /position/);
     expect(pos.map((r) => [r.within, split(r.sel)])).toEqual([
-      [['@media (max-width: 899px)'], [`.nvr-cam${SCOPE} .nvr-stage-card`]],
+      [[PHONE], [`.nvr-cam${SCOPE} .nvr-stage-card`]],
+      [
+        ['@media (orientation: landscape) and (max-height: 500px) and (hover: none)'],
+        [`.nvr-cam${SCOPE} .nvr-stage-card`],
+      ],
     ]);
     expect(pos[0]!.decl).toMatch(/\bposition: sticky;/);
     expect(pos[0]!.decl).toMatch(/\btop: 0;/);
+    expect(pos[1]!.decl).toMatch(/\bposition: fixed;\s*inset: 0;/);
+    expect(pos[1]!.decl).toMatch(/\bbackground: black;/);
   });
 
   it('phones: the card cannot move, keeps its width and lies on the stage, opaque as before', () => {
     const added = CSS.subarray(DEFAULT_BYTES).toString('utf8');
     // its column stays as tall as the card: nothing immersive makes it taller or dissolves it
     const column = /display|flex(?:-grow|-basis)?|(?:min-)?(?:height|block-size)|padding(?:-[a-z-]+)?/;
-    expect(setting('nvr-cam__left', column, added)).toEqual([]);
+    expect(phone(setting('nvr-cam__left', column, added))).toEqual([]);
     // the card keeps its width and place (WebKit takes it only when it is at least 90 % as wide as the viewport)
     const size = /(?:min-|max-)?(?:width|inline-size)|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?/;
-    expect(setting('nvr-stage-card', size, added)).toEqual([]);
+    expect(phone(setting('nvr-stage-card', size, added))).toEqual([]);
     // the stage's background in the default stylesheet is opaque (the colour iOS gives the status bar) …
     expect(CSS.subarray(0, DEFAULT_BYTES).toString('utf8')).toMatch(
       /\n\.nvr-stage \{[^}]*\bbackground: color-mix\(in srgb, var\(--bg\) 35%, black\);/,

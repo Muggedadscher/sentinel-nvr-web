@@ -164,6 +164,8 @@
   "nvr.clip.to": "Hasta",
   "nvr.clip.length": "Duración {d}",
   "nvr.clip.edgeHint": "Desplaza la línea de tiempo: la línea fija el límite",
+  "nvr.clip.pullEnd": "Desliza la línea de tiempo hasta donde deba terminar el clip",
+  "nvr.clip.pullStart": "Desliza la línea de tiempo hasta donde deba empezar el clip",
   "nvr.clip.create": "Crear clip",
   "nvr.clip.preparing": "Preparando … {pct} %",
   "nvr.clip.loading": "Cargando …",

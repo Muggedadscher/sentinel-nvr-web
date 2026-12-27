@@ -1,8 +1,7 @@
 /**
- * The immersive appearance (0.18.0) is opt-in: `appearance="immersive"` sets `data-nvr-appearance` on the page (and
- * `data-active` on the tabs, for the segment's lens); every new rule is scoped to it (immersive-css.test.ts). Without
- * it the page renders exactly the markup of 0.17.1 (fixture) — Sentinel's own UI and hosts that do not opt in look as
- * before. `header` as a function also gets `{ live }`; `CameraTitle` shows "LIVE" or the picture's time when the host
+ * The camera page is always immersive (since 0.23.0): `data-nvr-appearance` on the page, `data-active` on the tabs (for
+ * the segment's lens). The fixture holds the page's markup, so a change to it is seen (0.25.0: like the native app).
+ * `header` as a function also gets `{ live }`; `CameraTitle` shows "LIVE" or the picture's time when the host
  * passes them, and the row is unchanged when it does not. Clip mode (0.19.0): only the immersive page puts the edges
  * in a segment (`data-edge`, and `data-was` for its lens). 0.19.1: on phones the picture card is sticky (ui.css), which
  * leaves the layout as it is only while the card is its column's only child (also in clip mode and with the PiP note).
@@ -19,6 +18,7 @@ import { fmtTimeSec } from '../../src/api';
 import type { PlayerState } from '../../src/player';
 
 let emit: ((s: PlayerState) => void) | null = null;
+const skips: number[] = [];
 vi.mock('../../src/player', () => ({
   PlayerController: class {
     camId = '';
@@ -36,6 +36,9 @@ vi.mock('../../src/player', () => ({
     }
     setClips() {
       /* */
+    }
+    skip(ms: number) {
+      skips.push(ms);
     }
     playAt() {
       /* */
@@ -116,7 +119,7 @@ function markup(div: HTMLElement): string {
   return c.innerHTML.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, '<svg></svg>');
 }
 // vitest runs from the package root
-const FIXTURE = () => readFileSync(resolve('test/ui/fixtures/camerapage-default-0.17.1.html'), 'utf8');
+const FIXTURE = () => readFileSync(resolve('test/ui/fixtures/camerapage-0.25.0.html'), 'utf8');
 const page = (props: Record<string, unknown> = {}) => (
   <CameraPage
     camId="33"
@@ -164,6 +167,47 @@ describe('CameraPage appearance', () => {
     root.unmount();
   });
 
+  it('an upright tablet (0.25.0): timeline and events side by side, no tabs', async () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q === '(min-width: 700px) and (orientation: portrait)',
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as any;
+    try {
+      const { div, root } = await render(page());
+      expect(div.querySelector('.nvr-tabs')).toBeNull();
+      const panes = div.querySelectorAll('.nvr-pane');
+      expect(panes).toHaveLength(2);
+      expect(panes[0]!.querySelector('.nvr-vtl')).not.toBeNull();
+      expect(panes[1]!.querySelector('h2')!.textContent).toBe('nvr.tab.events');
+      root.unmount();
+    } finally {
+      window.matchMedia = mm;
+    }
+  });
+
+  it('the arrow keys jump 15 s like the buttons, never past live; the Live button is only there in a recording', async () => {
+    const { div, root } = await render(page());
+    const key = (k: string, shiftKey = false) =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true }));
+      });
+    skips.length = 0;
+    await act(async () => emit!(state({ live: true })));
+    expect(div.querySelector('.livejump')).toBeNull();
+    await key('ArrowRight');
+    expect(skips).toEqual([]);
+    await key('ArrowLeft');
+    await act(async () => emit!(state({ live: false, playhead: Date.now() - 60e3 })));
+    expect(div.querySelector('.livejump')!.textContent).toBe('nvr.cameras.live');
+    await key('ArrowRight');
+    await key('ArrowLeft', true);
+    expect(skips).toEqual([-15000, 15000, -60000]);
+    root.unmount();
+  });
+
   it('the picture card is the only child of its column, in clip mode and with the PiP note too (sticky without room to move, 0.19.1)', async () => {
     const getJson = client.getJson;
     client.getJson = () => Promise.resolve({ clips: [], events: [], motion: [], features: ['export'] });
@@ -193,36 +237,6 @@ describe('CameraPage appearance', () => {
     await act(async () => (tabs.querySelectorAll('button')[1] as HTMLButtonElement).click());
     expect(tabs.getAttribute('data-active')).toBe('ev');
     root.unmount();
-  });
-
-  it('clip mode: the edges as a segment (0.19.0), its lens knows the edge before', async () => {
-    // a plugin with the clip export
-    const getJson = client.getJson;
-    client.getJson = () => Promise.resolve({ clips: [], events: [], motion: [], features: ['export'] });
-    try {
-      for (const appearance of ['default', 'immersive']) {
-        const { div, root } = await render(page({ appearance }));
-        const download = div.querySelector('[aria-label="nvr.clip.download"]') as HTMLButtonElement;
-        await act(async () => download.click());
-        expect(div.querySelector('.nvr-clipbar')).not.toBeNull();
-        const seg = div.querySelector('.nvr-clipbar__row > .nvr-clipbar__edges');
-        expect(seg).not.toBeNull();
-        expect(seg!.hasAttribute('data-edge')).toBe(false);
-        const chips = () => seg!.querySelectorAll<HTMLButtonElement>('.nvr-clipchip');
-        // none → "To": the lens appears where it is (no edge before)
-        await act(async () => chips()[1]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual(['to', null]);
-        // "To" → "From": it slides
-        await act(async () => chips()[0]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual(['from', 'to']);
-        // "From" off: it goes where it is
-        await act(async () => chips()[0]!.click());
-        expect([seg!.getAttribute('data-edge'), seg!.getAttribute('data-was')]).toEqual([null, 'from']);
-        root.unmount();
-      }
-    } finally {
-      client.getJson = getJson;
-    }
   });
 });
 

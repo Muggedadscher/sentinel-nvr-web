@@ -164,6 +164,8 @@
   "nvr.clip.to": "Till",
   "nvr.clip.length": "Längd {d}",
   "nvr.clip.edgeHint": "Flytta tidslinjen – linjen sätter kanten",
+  "nvr.clip.pullEnd": "Dra tidslinjen till där klippet ska sluta",
+  "nvr.clip.pullStart": "Dra tidslinjen till där klippet ska börja",
   "nvr.clip.create": "Skapa klipp",
   "nvr.clip.preparing": "Förbereder … {pct} %",
   "nvr.clip.loading": "Läser in …",

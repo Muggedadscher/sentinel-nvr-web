@@ -1,14 +1,14 @@
 /**
- * Clip bar (camera page, clip mode): the range as two chips "From"/"To" + its length, hints, and the export — create →
- * "Preparing … N %" → save / share. Two rows at the bottom of the timeline card: chips on top, buttons (≥ 44 px) below.
+ * Clip bar (camera page, clip mode), a card above the timeline as in the app: the range as two fields "From"/"To", its
+ * length with what there is to know, and the export — create → "Preparing … N %" → save / share.
  *
- * An edge is set over the playhead line: tapping a chip makes it active, the page puts that edge on the line and the
- * edge follows the line while the USER scrolls (VerticalTimeline `onUserCenter`). The export itself is a job on the
+ * An edge is set over the playhead line: a tap on its field puts it there, and it follows the line while the USER
+ * scrolls (VerticalTimeline `onUserCenter`) until the other one is tapped. The export itself is a job on the
  * plugin (`api/export` → `api/export-status` → `api/export-file`); closing the bar or leaving the camera cancels a
  * running job.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Share2, X } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 import { SentinelHttpError, type SentinelClip, type SentinelExportStart } from '../../api';
 import { rlog } from '../../player';
 import { useSentinelUi } from '../context';
@@ -18,6 +18,7 @@ import {
   CLIP_MAX_MS,
   CLIP_POLL_GIVEUP_MS,
   CLIP_POLL_MS,
+  clipEmpty,
   clipErrorKind,
   clipHints,
   clipLength,
@@ -39,7 +40,9 @@ export interface ClipBarProps {
   edge: ClipEdge | null;
   /** loaded recordings (hints: no recording, gaps) */
   clips: readonly SentinelClip[];
-  /** tap on a chip: the edge to activate, null = none */
+  /** the active edge was not moved yet: time to say how */
+  untouched?: boolean;
+  /** tap on a field: that edge goes onto the line; null = none (the clip is being made) */
   onEdge: (edge: ClipEdge | null) => void;
   onClose: () => void;
 }
@@ -85,10 +88,6 @@ function viewerTz(): string | undefined {
 export function ClipBar(p: ClipBarProps) {
   const { client, t, locale } = useSentinelUi();
   const [job, setJobState] = useState<Job>({ s: 'idle' });
-  // the segment's lens slides from one edge to the other and appears and goes where it is: the edge before the
-  // current one (null = none), updated during render when the edge changes
-  const [edges, setEdges] = useState<{ cur: ClipEdge | null; was: ClipEdge | null }>({ cur: p.edge, was: null });
-  if (edges.cur !== p.edge) setEdges({ cur: p.edge, was: edges.cur });
   const jobRef = useRef<Job>(job);
   const setJob = useCallback((j: Job) => {
     jobRef.current = j;
@@ -355,15 +354,16 @@ export function ClipBar(p: ClipBarProps) {
         aria-pressed={active}
         aria-label={`${k} ${v}`}
         disabled={busy}
-        onClick={() => p.onEdge(active ? null : e)}
+        onClick={() => p.onEdge(e)}
       >
         <span className="nvr-clipchip__k">{k}</span> <span className="nvr-clipchip__v nvr-data">{v}</span>
       </button>
     );
   };
 
-  // one hint line: the most important note first
-  // the line between chips and buttons: state of the job (with progress), else the most important hint
+  // a clip just begun has no length yet, only what to do
+  const empty = clipEmpty(p.range);
+  // the line between fields and buttons: state of the job (with progress), else the most important hint
   let note: { text: string; tone: 'bad' | 'info' } | null = null;
   const st = job.s === 'running' || job.s === 'loading' || job.s === 'ready' ? job.start : null;
   if (job.s === 'error') {
@@ -373,21 +373,27 @@ export function ClipBar(p: ClipBarProps) {
     if (st.clipped) note = { text: t('nvr.clip.endsAt', { time: fmtClipTime(st.to, locale) }), tone: 'info' };
     else if (st.gaps?.length) note = { text: t('nvr.clip.gaps'), tone: 'info' };
   } else if (job.s === 'starting') note = null;
+  else if (empty) note = { text: t(p.edge === 'from' ? 'nvr.clip.pullStart' : 'nvr.clip.pullEnd'), tone: 'info' };
   else if (hints.tooLong) note = { text: t('nvr.clip.tooLong', { max: CLIP_MAX_MS / 60_000 }), tone: 'bad' };
   else if (hints.noRecording) note = { text: t('nvr.clip.noRecording'), tone: 'bad' };
-  else if (p.edge) note = { text: t('nvr.clip.edgeHint'), tone: 'info' };
+  else if (p.edge && p.untouched) note = { text: t('nvr.clip.edgeHint'), tone: 'info' };
   // a running event: its range was already cut to "now − 10 s" (no endsAt), the clip ends now
   else if (p.open) note = { text: t('nvr.clip.eventRunning'), tone: 'info' };
   else if (hints.endsAt != null)
     note = { text: t('nvr.clip.endsAt', { time: fmtClipTime(hints.endsAt, locale) }), tone: 'info' };
   else if (hints.gaps) note = { text: t('nvr.clip.gaps'), tone: 'info' };
 
-  const lenText = t('nvr.clip.length', { d: clipLength(p.range) });
+  const lenText = empty ? null : t('nvr.clip.length', { d: clipLength(p.range) });
   const ready = job.s === 'ready' || job.s === 'loading' ? job : null;
   const fileUrl = ready ? client.exportFileUrl(ready.id) : '';
   let state: string | null = null;
   let pct: number | null = null;
   let actions;
+  const closeBtn = (key: string) => (
+    <button type="button" className="nvr-btn nvr-btn--ghost nvr-clipbar__close" onClick={p.onClose}>
+      {t(key)}
+    </button>
+  );
   if (job.s === 'starting' || job.s === 'running') {
     pct = job.s === 'running' ? Math.round(job.pct * 100) : 0;
     state = t('nvr.clip.preparing', { pct });
@@ -448,7 +454,7 @@ export function ClipBar(p: ClipBarProps) {
       );
     actions = (
       <>
-        {save}
+        {closeBtn('nvr.clip.close')}
         {ready.ways.share && (
           <button
             type="button"
@@ -460,66 +466,58 @@ export function ClipBar(p: ClipBarProps) {
             {t('nvr.clip.share')}
           </button>
         )}
+        {save}
       </>
     );
   } else {
     const again = job.s === 'error' && job.kind === 'expired';
     actions = (
-      <button
-        type="button"
-        className="nvr-btn nvr-btn--primary"
-        disabled={!hints.canCreate}
-        onClick={() => void create()}
-      >
-        {t(again ? 'nvr.clip.recreate' : 'nvr.clip.create')}
-      </button>
+      <>
+        {closeBtn('nvr.clip.cancel')}
+        <button
+          type="button"
+          className="nvr-btn nvr-btn--primary"
+          disabled={!hints.canCreate}
+          onClick={() => void create()}
+        >
+          {t(again ? 'nvr.clip.recreate' : 'nvr.clip.create')}
+        </button>
+      </>
     );
   }
 
   return (
     <div className="nvr-clipbar" role="group" aria-label={t('nvr.clip.download')}>
-      <div className="nvr-clipbar__row">
-        {/* the two chips sit in a segment (`data-edge` = the active one, `data-was` = the one before, if any) */}
-        <div className="nvr-clipbar__edges" data-edge={p.edge ?? undefined} data-was={edges.was ?? undefined}>
-          {chip('from')}
-          {chip('to')}
-        </div>
-        <button
-          type="button"
-          className="nvr-iconbtn nvr-clipbar__close"
-          aria-label={t('nvr.clip.close')}
-          onClick={p.onClose}
-        >
-          <X size={16} />
-        </button>
+      <div className="nvr-clipbar__edges">
+        {chip('from')}
+        {chip('to')}
       </div>
       <div
         className={'nvr-clipbar__note' + (note?.tone === 'bad' ? ' nvr-clipbar__note--bad' : '')}
         title={[lenText, state, note?.text].filter(Boolean).join(' · ')}
       >
         {/* the length changes with every scroll step of an edge: outside the live region (never read out each time) */}
-        <span className="nvr-clipbar__len nvr-data">{lenText}</span>
-        <span role="status">
-          {state && (
-            <>
-              {' · '}
-              <span className="nvr-clipbar__state">{state}</span>
-            </>
-          )}
-          {note && (
-            <>
-              {' · '}
-              <span className={note.tone === 'bad' ? 'nvr-clipbar__bad' : undefined}>{note.text}</span>
-            </>
-          )}
-        </span>
+        {(lenText || state) && (
+          <div className="nvr-clipbar__len nvr-data">
+            {lenText}
+            {state && (
+              <span role="status">
+                {lenText && ' · '}
+                <span className="nvr-clipbar__state">{state}</span>
+              </span>
+            )}
+          </div>
+        )}
+        <div role="status">
+          {note && <span className={note.tone === 'bad' ? 'nvr-clipbar__bad' : undefined}>{note.text}</span>}
+        </div>
       </div>
       {pct != null && (
         <div className="nvr-clipbar__prog" aria-hidden="true">
           <i style={{ width: `${pct}%` }} />
         </div>
       )}
-      <div className="nvr-clipbar__row nvr-clipbar__actions">{actions}</div>
+      <div className="nvr-clipbar__actions">{actions}</div>
     </div>
   );
 }

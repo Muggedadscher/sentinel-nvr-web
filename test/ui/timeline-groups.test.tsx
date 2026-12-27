@@ -1,6 +1,6 @@
 /**
  * Overlapping event markers on the vertical timeline. At the start scale (2 h per screen) a minute is ~5 px and the
- * markers are 9 / 6 px tall: events a minute or two apart lay on top of each other, the stack showed one marker and a
+ * markers are 8 px tall: events a minute or two apart lay on top of each other, the stack showed one marker and a
  * tap opened the oldest (drawn last). Now they form one marker with the count; a tap zooms into the group and moves
  * the view (and the video) onto it, without opening an event (user 04.10.2026).
  */
@@ -10,7 +10,17 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SentinelUiProvider } from '../../src/ui/context';
 import { VerticalTimeline, type TimelineProps } from '../../src/ui/components/VerticalTimeline';
-import { groupEvents, groupZoomPx, groupCountLabel, GROUP_PX } from '../../src/ui/timeline-groups';
+import {
+  CAPSULE_PX,
+  groupBars,
+  groupEvents,
+  groupZoomPx,
+  groupCountLabel,
+  groupSpan,
+  picturedGroups,
+  GROUP_PX,
+  THUMB_STEP,
+} from '../../src/ui/timeline-groups';
 import type { SentinelEvent } from '../../src/api';
 
 const rlog = vi.hoisted(() => vi.fn());
@@ -43,8 +53,8 @@ describe('groupEvents', () => {
   const px = 600 / (2 * 3600e3); // start scale: 2 h per 600 px, 1 min = 5 px
   it('events closer than GROUP_PX form one group, anchored at the newest', () => {
     const t = 1_800_000_000_000;
-    // 0 s, −60 s (5 px), −150 s (12.5 px) → one group; −200 s (16.7 px from the newest) starts the next
-    const g = groupEvents([ev(t), ev(t - 60e3), ev(t - 150e3), ev(t - 200e3)], px);
+    // 0 s, −60 s (5 px), −150 s (12.5 px) → one group; −260 s (21.7 px from the newest) starts the next
+    const g = groupEvents([ev(t), ev(t - 60e3), ev(t - 150e3), ev(t - 260e3)], px);
     expect(g.map((x) => x.events.length)).toEqual([3, 1]);
     expect(g[0]!.newest.timestamp).toBe(t);
     expect(g[0]!.oldest.timestamp).toBe(t - 150e3);
@@ -75,6 +85,44 @@ describe('groupEvents', () => {
     expect(groupZoomPx(tight!, maxPx, 600, maxPx)).toBeNull();
     const [wide] = groupEvents([ev(t), ev(t - 160e3)], 600 / (6 * 3600e3)); // 6 h per screen: 160 s = 4.4 px
     expect(groupZoomPx(wide!, 600 / (6 * 3600e3), 600, maxPx)).toBeCloseTo(300 / 160e3, 12);
+  });
+  it('the span runs from the first start to the last end, a single moment stays one', () => {
+    const t = 1_800_000_000_000;
+    const long = { ...ev(t - 60e3), startTs: t - 90e3, endTs: t + 20e3 } as SentinelEvent;
+    const [g] = groupEvents([ev(t), long], px);
+    expect(groupSpan(g!, t + 3600e3)).toEqual({ from: t - 90e3, to: t + 20e3 });
+    const [one] = groupEvents([ev(t)], px);
+    expect(groupSpan(one!, t + 3600e3)).toEqual({ from: t, to: t });
+  });
+  it('bars and capsules never touch, at any scale, however long the events lasted', () => {
+    const now = 1e12;
+    // a busy day: moments, minutes and an hour, some while another one still runs
+    const gaps = [0, 20, 35, 90, 95, 300, 310, 320, 900, 1500, 1510, 4000, 4100, 9000, 9030, 9060, 20000];
+    const lasts = [0, 40, 300, 5, 0, 3600, 12, 0, 60, 700, 0, 20, 3000, 0, 100, 0, 30];
+    const events = gaps.map((g, i) => {
+      const ts = now - 8e6 - g * 1000;
+      return { ...ev(ts), startTs: ts - 2000, endTs: ts + lasts[i]! * 1000 } as SentinelEvent;
+    });
+    for (let px = 600 / (3 * 86400e3); px < 600 / 120e3; px *= 1.3) {
+      const bars = groupBars(groupEvents(events, px, CAPSULE_PX), px, now, now);
+      bars.forEach((b, i) => {
+        expect(b.height).toBeGreaterThanOrEqual(b.group.events.length > 1 ? 15.999 : 7.999);
+        const next = bars[i + 1];
+        if (next) expect(next.top - (b.top + b.height)).toBeGreaterThanOrEqual(2.999);
+      });
+    }
+  });
+  it('a bar alone is as long as it lasted', () => {
+    const e = { ...ev(500_000), startTs: 500_000, endTs: 600_000 } as SentinelEvent;
+    const [b] = groupBars([{ events: [e], newest: e, oldest: e, cls: 'car' }], 0.001, 1e9, 1_000_000);
+    expect(b).toMatchObject({ top: 400, height: 100 });
+  });
+  it('pictures: never closer than their height, none when a screen shows more than 8 h', () => {
+    const t = 1_800_000_000_000;
+    const near = (THUMB_STEP * 0.6) / px;
+    const g = groupEvents([ev(t), ev(t - near), ev(t - 2 * near)], px);
+    expect([...picturedGroups(g, px, 600)]).toEqual([g[0]!.newest.id, g[2]!.newest.id]);
+    expect(picturedGroups(g, 600 / (9 * 3600e3), 600).size).toBe(0);
   });
   it('count label', () => {
     expect(groupCountLabel(3)).toBe('3');

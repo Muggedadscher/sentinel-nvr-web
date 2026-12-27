@@ -167,9 +167,16 @@ describe('clip mode on the camera page', () => {
     expect(q('.vclip')).not.toBeNull();
     expect(q('.nvr-datechip')).toBeNull();
     expect(b.getAttribute('aria-pressed')).toBe('true');
-    // live: the last minute up to now − 10 s
-    expect(div.querySelector('.nvr-clipbar__len')?.textContent).toContain('1:00');
-    await click(btn('nvr.clip.close'));
+    // live: it ends now, its start is on the line; no length yet, only what to do
+    expect(chipTime(0)).toBe(chipTime(1));
+    expect(div.querySelectorAll('.nvr-clipchip')[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(q('.nvr-clipbar__len')).toBeNull();
+    expect(q('.nvr-clipbar__note')?.textContent).toBe('nvr.clip.pullStart');
+    expect((btn('nvr.clip.create') as HTMLButtonElement).disabled).toBe(true);
+    // the bar takes the place of tabs and filters
+    expect(q('.nvr-tabs')).toBeNull();
+    expect(q('.nvr-filters')).toBeNull();
+    await click(btn('nvr.clip.cancel'));
     expect(q('.nvr-clipbar')).toBeNull();
     expect(q('.vclip')).toBeNull();
     expect(q('.nvr-datechip')).not.toBeNull();
@@ -188,9 +195,9 @@ describe('clip mode on the camera page', () => {
     await page(makeClient({}, ['export']));
     await click(btn('nvr.clip.download'));
     const from0 = chipTime(0);
+    // a tap on the edge that is on the line leaves it there
     await click(div.querySelectorAll('.nvr-clipchip')[0]!);
     expect(div.querySelectorAll('.nvr-clipchip')[0]!.getAttribute('aria-pressed')).toBe('true');
-    expect(q('.nvr-clipbar__note')?.textContent).toContain('nvr.clip.edgeHint');
     // playback runs on (the playhead moves): the edge stays
     playhead = Date.now() - 20 * MIN;
     await act(async () => {
@@ -206,6 +213,8 @@ describe('clip mode on the camera page', () => {
     });
     const from1 = chipTime(0);
     expect(from1).not.toBe(from0);
+    expect(q('.nvr-clipbar__len')?.textContent).toContain('nvr.clip.length');
+    expect(q('.nvr-clipbar__note')?.textContent).not.toContain('nvr.clip.pullStart');
     // after the gesture settles the edge stays where it is, even though the video plays on
     await act(async () => {
       window.dispatchEvent(new Event('pointerup'));
@@ -238,7 +247,7 @@ describe('clip mode on the camera page', () => {
     expect(dl).not.toBeNull();
     await click(dl);
     expect(q('.nvr-clipbar')).not.toBeNull();
-    expect(div.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('nvr.tab.timeline');
+    expect(q('.nvr-vtl')).not.toBeNull();
     // ±5 s around 2 s before … 8 s after the trigger = 20 s, the video at the clip start
     expect(div.querySelector('.nvr-clipbar__len')?.textContent).toContain('0:20');
     expect(playAt).toHaveBeenLastCalledWith(ev.startTs - 5000);
@@ -539,23 +548,31 @@ describe('ClipBar', () => {
     expect(c.textContent).toMatch(/^nvr\.clip\.from \d\d:\d\d:\d\d$/);
   });
 
-  it('the chips sit in a segment that names the active edge', async () => {
+  it('a tapped edge says how it is moved until it was', async () => {
     const range = { from: now0() - 10 * MIN, to: now0() - 9 * MIN };
-    const one = (edge: 'from' | 'to' | null) =>
+    const one = (untouched: boolean) =>
       render(
-        <ClipBar camId="33" range={range} edge={edge} clips={recClips()} onEdge={() => {}} onClose={() => {}} />,
+        <ClipBar
+          camId="33"
+          range={range}
+          edge="to"
+          untouched={untouched}
+          clips={recClips()}
+          onEdge={() => {}}
+          onClose={() => {}}
+        />,
         makeClient(),
       );
-    await one('to');
-    const seg = q('.nvr-clipbar__row > .nvr-clipbar__edges');
-    expect(seg?.getAttribute('data-edge')).toBe('to');
-    expect([...seg!.children].map((c) => c.className)).toEqual(['nvr-clipchip', 'nvr-clipchip nvr-clipchip--active']);
-    // the close button stays in the first row, after the segment
-    expect(seg!.nextElementSibling?.className).toContain('nvr-clipbar__close');
+    await one(true);
+    expect([...q('.nvr-clipbar__edges')!.children].map((c) => c.className)).toEqual([
+      'nvr-clipchip',
+      'nvr-clipchip nvr-clipchip--active',
+    ]);
+    expect(q('.nvr-clipbar__note')?.textContent).toContain('nvr.clip.edgeHint');
     await act(async () => root?.unmount());
     document.body.innerHTML = '';
-    await one(null);
-    expect(q('.nvr-clipbar__edges')?.hasAttribute('data-edge')).toBe(false);
+    await one(false);
+    expect(q('.nvr-clipbar__note')?.textContent).not.toContain('nvr.clip.edgeHint');
   });
 
   it('a failed job shows "could not be created"', async () => {

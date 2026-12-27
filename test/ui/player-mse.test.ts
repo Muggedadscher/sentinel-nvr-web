@@ -108,3 +108,41 @@ describe('recorded MSE feed', () => {
     ]);
   });
 });
+
+describe('a gesture on the timeline without the relay', () => {
+  const make = (paused: boolean) => {
+    const ctl = new PlayerController({ url: (p: string) => p, corsMedia: true } as any, {} as any);
+    const c = ctl as any;
+    const v = {
+      currentTime: 5,
+      paused,
+      pause: vi.fn(() => (v.paused = true)),
+      play: vi.fn(() => {
+        v.paused = false;
+        return Promise.resolve();
+      }),
+    };
+    c.v = v;
+    c.live = false;
+    c.freezeShow = () => {
+      /* no canvas */
+    };
+    return { ctl, v };
+  };
+  it('that sought nothing (a tap, a two-finger zoom) lets the video run on', () => {
+    const { ctl, v } = make(false);
+    ctl.scrubBegin();
+    expect(v.paused).toBe(true);
+    ctl.scrubBegin(); // the second finger
+    ctl.scrubIdle();
+    expect(v.paused).toBe(false);
+    ctl.destroy();
+  });
+  it('leaves a paused video paused', () => {
+    const { ctl, v } = make(true);
+    ctl.scrubBegin();
+    ctl.scrubIdle();
+    expect(v.play).not.toHaveBeenCalled();
+    ctl.destroy();
+  });
+});

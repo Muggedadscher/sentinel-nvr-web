@@ -628,7 +628,9 @@
   color: var(--warning);
 }
 
-/* ---- Vertical timeline (Sentinel class names, scoped) --------------------- */
+/* ---- Vertical timeline (Sentinel class names, scoped) ---------------------
+   One geometry for every width (HAPulse's app): time axis up to 46 px, recording band 60 … 76, movement at 80, badges
+   from 92, thumbnails 16 px before the right edge. */
 .nvr-vtl {
   position: relative;
   flex: 1;
@@ -636,14 +638,24 @@
   display: flex;
   flex-direction: column;
 }
+/* left of the thumbnails: their time stands in the corner where the buttons used to lie */
 .nvr-vtl .vtl-zoom {
   position: absolute;
-  right: 8px;
+  right: 126px;
   bottom: 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   z-index: 3;
+}
+/* fingers zoom with two of them; the buttons stay for a mouse, a keyboard and a screen reader */
+@media (hover: none) {
+  .nvr-vtl .vtl-zoom:not(:focus-within) {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .nvr-vtl .tool {
   width: 28px;
@@ -668,6 +680,8 @@
   position: relative;
   scrollbar-width: none;
   overscroll-behavior: contain;
+  /* one finger scrolls, two zoom the timeline instead of the page */
+  touch-action: pan-y;
 }
 .nvr-vtl .vtl-scroll::-webkit-scrollbar {
   display: none;
@@ -677,148 +691,147 @@
 }
 .nvr-vtl .vtl-daybg {
   position: absolute;
-  left: 74px;
-  width: 22px;
+  top: 0;
+  bottom: 0;
+  left: 60px;
+  width: 16px;
   background: var(--bg-subtle);
-  border-radius: 11px;
 }
 .nvr-vtl .vaxis {
   position: absolute;
-  left: 0;
-  width: 60px;
-  text-align: right;
-  color: var(--text-faint);
-  font-size: 0.66rem;
+  right: calc(100% - 46px);
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 16px;
   transform: translateY(-50%);
 }
+/* a 12-hour clock with minutes ("12:30 AM"): 46 px, also in a wide fallback font */
+.nvr-vtl .vaxis--long {
+  font-size: 10px;
+  letter-spacing: -0.03em;
+  word-spacing: -0.1em;
+}
 .nvr-vtl .vday {
-  /* midnight: the line starts right of the time column (its "00:00" stays readable) and runs under the recording band;
-     the date chip sits right of the band and the motion stripe — at left 4 px the band painted over it */
+  /* midnight: a line from the band on, the day's name above it */
   position: absolute;
-  left: 62px;
-  right: 0;
+  left: 60px;
+  right: 16px;
   height: 1px;
   background: var(--border);
 }
 .nvr-vtl .vday span {
   position: absolute;
-  left: 50px;
-  top: 0;
-  transform: translateY(-50%);
-  z-index: 1;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1px 6px;
-  font-size: 0.62rem;
-  color: var(--text-dim);
+  left: 32px;
+  bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text);
   white-space: nowrap;
 }
+/* recorded: a calm blue-grey, so that only what happened has a colour */
 .nvr-vtl .vseg {
   position: absolute;
-  left: 74px;
-  width: 22px;
-  background: var(--nvr-rec);
-  border-radius: 6px;
+  left: 60px;
+  width: 16px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--info) 35%, var(--text-dim)) 32%, transparent);
   min-height: 2px;
 }
 .nvr-vtl .vmot {
   position: absolute;
-  left: 101px;
-  width: 4px;
-  background: color-mix(in srgb, var(--nvr-rec-motion) 80%, transparent);
-  border-radius: 2px;
+  left: 80px;
+  width: 3px;
+  background: var(--nvr-rec-motion);
+  border-radius: 1.5px;
   pointer-events: none;
 }
+/* one bar per event, as long as it lasted (at least 8 px), centred on the band */
 .nvr-vtl .vev {
   position: absolute;
-  left: 70px;
-  width: 30px;
-  height: 9px;
+  left: 68px;
+  width: 16px;
+  box-sizing: border-box;
   border: 0;
-  border-radius: 5px;
-  transform: translateY(-50%);
-  box-shadow: 0 0 0 2px var(--bg-card);
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px black;
   cursor: pointer;
   padding: 0;
 }
-.nvr-vtl .vspan {
-  /* event as a time span (plugin ≥ 1.3.0): first sighting → last movement, centred on the marker */
+/* the finger gets more than the bar */
+.nvr-vtl .vev::after {
+  content: '';
   position: absolute;
-  left: 84px;
-  width: 3px;
-  border-radius: 2px;
-  opacity: 0.55;
-  pointer-events: none;
+  inset: -5px -14px;
 }
-.nvr-vtl .vspan--open {
-  animation: nvr-span-run 1.6s ease-in-out infinite;
-}
-@keyframes nvr-span-run {
-  50% {
-    opacity: 0.2;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .nvr-vtl .vspan--open {
-    animation: none;
-  }
-}
-.nvr-vtl .vclip {
-  /* clip mode: the range to download as a band right of the time column, its edges as accent lines (the active one,
-     which follows the playhead line, stronger); under the markers and thumbnails */
-  position: absolute;
-  left: 62px;
-  right: 0;
-  box-sizing: border-box;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-top: 2px solid var(--accent);
-  border-bottom: 2px solid var(--accent);
-  pointer-events: none;
-}
-.nvr-vtl .vclip--to {
-  border-top-width: 4px;
-}
-.nvr-vtl .vclip--from {
-  border-bottom-width: 4px;
-}
-.nvr-vtl .vclip--bad {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  border-color: var(--danger);
-}
-.nvr-vtl .vev--minor {
-  width: 6px;
-  left: 82px;
-  height: 6px;
-  border-radius: 3px;
-  box-shadow: none;
-  opacity: 0.85;
-}
+/* several events closer than CAPSULE_PX (timeline-groups.ts): one capsule with their number, a tap zooms into the group */
 .nvr-vtl .vev--group {
-  /* several events closer than GROUP_PX (timeline-groups.ts): one marker with the count, a tap zooms into the group */
-  left: 68px;
-  width: 34px;
-  height: 14px;
-  border-radius: 7px;
-  color: var(--on-accent);
-  font-size: 0.6rem;
+  width: auto;
+  min-width: 22px;
+  padding: 0 4px;
+  border-radius: 8px;
+  color: black;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 14px;
+  line-height: 1;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+/* clip mode: the range to download as a band across the timeline, its edges as accent lines (the active one, which
+   follows the playhead line, stronger) with a handle on the recording band; under the markers and thumbnails */
+.nvr-vtl .vclip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: content-box;
+  margin-top: -1px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 0 solid var(--accent);
+  border-width: 2px 0;
+  pointer-events: none;
+}
+.nvr-vtl .vclip::before,
+.nvr-vtl .vclip::after {
+  content: '';
+  position: absolute;
+  left: 56px;
+  width: 24px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.nvr-vtl .vclip::before {
+  top: -4px;
+}
+.nvr-vtl .vclip::after {
+  bottom: -4px;
+}
+.nvr-vtl .vclip--to {
+  border-top-width: 3px;
+}
+.nvr-vtl .vclip--from {
+  border-bottom-width: 3px;
+}
+.nvr-vtl .vclip--bad {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: var(--danger);
+}
+.nvr-vtl .vclip--bad::before,
+.nvr-vtl .vclip--bad::after {
+  background: var(--danger);
 }
 .nvr-vtl .vthumb {
   position: absolute;
   z-index: 2;
-  right: 8px;
+  right: 16px;
   transform: translateY(-50%);
-  width: 137px;
-  height: 77px;
-  border-radius: 10px;
+  width: 102px;
+  height: 76px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 0;
   background: var(--bg-subtle);
-  box-shadow: var(--shadow-card);
   padding: 0;
   cursor: pointer;
 }
@@ -830,35 +843,31 @@
 }
 .nvr-vtl .vthumb .tt {
   position: absolute;
-  right: 5px;
-  bottom: 3px;
-  font-size: 0.62rem;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--nvr-overlay);
-  color: var(--nvr-on-overlay);
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, black 55%, transparent);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
 }
-.nvr-vtl .vlive-line {
-  position: absolute;
-  left: 74px;
-  right: 0;
-  height: 2px;
-  background: var(--danger);
-}
+/* "LIVE" on the band at now; above the playhead line (.vcenter, 3), which would cross it out while live */
 .nvr-vtl .vlive-chip {
   position: absolute;
-  left: 66px;
-  transform: translateY(-50%);
+  left: 68px;
+  transform: translate(-50%, -50%);
   border: 0;
   background: var(--danger);
   color: var(--on-accent);
-  font-size: 0.6rem;
+  font: inherit;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2px 6px;
+  line-height: 13px;
+  padding: 2px 5px;
   border-radius: 6px;
-  /* above the playhead line (.vcenter, 3): while live the view follows now, so both sit at the same height and the
-     orange line ran through the label; the date chip and the live jump (4, later in the DOM) still cover it */
+  white-space: nowrap;
   z-index: 4;
   cursor: pointer;
 }
@@ -869,179 +878,111 @@
   right: 0;
   top: 35%;
   height: 2px;
+  margin-top: -1px;
   background: var(--accent);
   pointer-events: none;
-  box-shadow: 0 0 10px var(--accent-soft);
 }
 .nvr-vtl .vcenter-t {
   position: absolute;
   right: 8px;
-  top: -14px;
-  background: var(--bg-card);
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  padding: 2px 8px;
-  font-size: 0.74rem;
-  color: var(--text);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 26px;
   white-space: nowrap;
-}
-.nvr-vtl .livejump {
-  position: absolute;
-  bottom: 52px;
-  left: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  line-height: 1;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--danger);
-  font-weight: 700;
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-elevated);
-  z-index: 4;
-  cursor: pointer;
 }
 .nvr-vtl .vtick {
   position: absolute;
-  right: calc(100% - 73px);
-  width: 3px;
+  right: calc(100% - 58px);
+  width: 4px;
   height: 1px;
-  background: color-mix(in srgb, var(--text-faint) 70%, transparent);
+  background: var(--text-faint);
   pointer-events: none;
 }
 .nvr-vtl .vtick--m {
-  width: 5px;
-  background: color-mix(in srgb, var(--text-faint) 85%, transparent);
+  width: 6px;
 }
 .nvr-vtl .vtick--l {
-  width: 8px;
-  background: var(--text-dim);
+  width: 10px;
 }
 .nvr-vtl .vlink {
   position: absolute;
-  left: 104px;
-  right: 150px;
-  height: 1px;
+  left: 92px;
+  right: 122px;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   pointer-events: none;
-}
-.nvr-vtl .vlink-badges {
-  display: flex;
-  gap: 3px;
 }
 .nvr-vtl .vlink i {
   flex: 1;
   height: 1px;
+  margin: 0 4px;
   background: var(--border);
-}
-@media (max-width: 899px) {
-  .nvr-vtl .vthumb {
-    width: 112px;
-    height: 63px;
-  }
-  .nvr-vtl .vtl-daybg,
-  .nvr-vtl .vseg {
-    left: 62px;
-    width: 18px;
-  }
-  .nvr-vtl .vmot {
-    left: 85px;
-  }
-  .nvr-vtl .vev {
-    left: 58px;
-    width: 26px;
-  }
-  .nvr-vtl .vspan {
-    left: 70px;
-  }
-  .nvr-vtl .vev--minor {
-    left: 68px;
-    width: 6px;
-  }
-  .nvr-vtl .vaxis {
-    width: 48px;
-  }
-  .nvr-vtl .vtick {
-    right: calc(100% - 61px);
-  }
-  .nvr-vtl .vday {
-    left: 50px;
-  }
-  .nvr-vtl .vday span {
-    left: 46px;
-  }
-  .nvr-vtl .vlink {
-    left: 90px;
-    right: 126px;
-  }
-  .nvr-vtl .vlive-line {
-    left: 62px;
-  }
-  .nvr-vtl .vclip {
-    left: 50px;
-  }
-  .nvr-vtl .vlive-chip {
-    left: 60px;
-  }
 }
 
 /* ---- Date picker (inside the Modal primitive) ---------------------------- */
 .nvr-dt__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
+  /* the arrows' signs end where the days do */
+  margin-right: -10px;
 }
 .nvr-dt__nav {
-  width: 34px;
-  height: 34px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-  color: var(--text-dim);
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
   cursor: pointer;
 }
-.nvr-dt__nav:hover {
-  color: var(--text);
+.nvr-dt__nav:disabled {
+  color: var(--text-faint);
+  cursor: default;
 }
 .nvr-dt__month {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.05rem;
+  flex: 1;
   color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
 }
 .nvr-dt__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 3px;
+  gap: 2px 0;
 }
 .nvr-dt__wd {
-  text-align: center;
-  font-size: 0.68rem;
+  padding: 6px 0;
   color: var(--text-faint);
-  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .nvr-dt__d {
-  height: 38px;
+  justify-self: center;
+  width: 100%;
+  max-width: 44px;
+  aspect-ratio: 1;
+  padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 50%;
   background: none;
-  font-size: 0.875rem;
   color: var(--text);
+  font-size: 20px;
+  line-height: 25px;
   cursor: pointer;
-}
-.nvr-dt__d:hover:not(:disabled) {
-  background: var(--bg-subtle);
 }
 .nvr-dt__d--dim {
   visibility: hidden;
@@ -1050,26 +991,64 @@
   color: var(--text-faint);
   cursor: default;
 }
+/* today in the accent; the chosen day filled, today in the accent and any other in the text's colour */
 .nvr-dt__d--today {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
 }
 .nvr-dt__d--sel {
+  background: var(--text);
+  color: var(--bg-card);
+  font-weight: 600;
+}
+.nvr-dt__d--today.nvr-dt__d--sel {
   background: var(--accent);
   color: var(--on-accent);
 }
-.nvr-dt__foot {
+.nvr-dt__timerow {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 17px;
+  line-height: 22px;
 }
 .nvr-dt__time {
-  flex: 1;
-  min-height: 40px;
-  padding: 0.375rem 0.625rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+  text-align: right;
 }
-.nvr-dt__foot .nvr-btn {
-  min-height: 40px;
-  padding: 0.5rem 0.875rem;
+.nvr-dt__time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.nvr-dt__time::-webkit-date-and-time-value {
+  text-align: right;
+}
+.nvr-dt__live,
+.nvr-dt__go {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 25px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.nvr-dt__live {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+.nvr-dt__go {
+  margin-top: 10px;
 }
 
 /* ---- Camera page (stage + info bar + tabs/filters + date chip) ------------
@@ -1147,11 +1126,11 @@
   outline-offset: 2px;
 }
 /* two columns that sit together: the picture column is exactly as wide as the picture (height cap × aspect,
-   --stage-ar mirrored here by CameraPage), the timeline 328 px, the pair centred — no dead band between them */
+   --stage-ar mirrored here by CameraPage), the timeline 360 px (as in HAPulse's app), the pair centred — no dead band between them */
 .nvr-cam__body {
   --stage-maxh: calc(100dvh - 240px);
   display: grid;
-  grid-template-columns: min(100% - 328px - 1rem, calc(var(--stage-maxh) * var(--stage-ar, 16 / 9))) 328px;
+  grid-template-columns: min(100% - 360px - 1rem, calc(var(--stage-maxh) * var(--stage-ar, 16 / 9))) 360px;
   justify-content: center;
   gap: 1rem;
   align-items: stretch;
@@ -1290,6 +1269,19 @@
   font-size: 0.78rem;
   font-weight: 700;
 }
+/* 15 s back / on: a turning arrow around the number */
+.nvr-skip {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.nvr-skip b {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
 /* no rule between picture and bar: on dark themes it read as a grey line under the picture */
 .nvr-stage-bar {
   flex: none;
@@ -1341,13 +1333,6 @@
   flex-direction: column;
   line-height: 1.2;
   min-width: 0;
-}
-.nvr-stage-title b {
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .nvr-stage-title small {
   color: var(--text-dim);
@@ -1468,13 +1453,50 @@
   white-space: nowrap;
   color: var(--text);
 }
-.nvr-datechip--rec {
-  background: var(--accent);
-  border-color: transparent;
+/* back to live: bottom right, only while something else plays */
+.livejump {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
-.nvr-datechip--rec > button,
-.nvr-datechip--rec .nvr-datechip__lbl {
-  color: var(--on-accent);
+.livejump i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+/* timeline and events: one of them, or side by side (`--both`: an upright tablet) */
+.nvr-panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.nvr-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nvr-pane__title {
+  margin: 0;
+  padding: 16px 16px 4px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
 }
 /* events list (tab "Events") */
 .nvr-evlist {
@@ -1497,12 +1519,11 @@
   top: 0;
   z-index: 1;
   padding: 0.3rem 0.4rem;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
   color: var(--text-dim);
   background: var(--bg-card);
-  border-bottom: 1px solid var(--line);
 }
 .nvr-evrow {
   display: grid;
@@ -1536,52 +1557,55 @@
   height: 44px;
   min-width: 44px;
 }
-/* clip bar (clip mode): under the timeline in the same card — chips + length, a status/hint line, buttons ≥ 44 px.
-   A row of its own, so it never covers the zoom buttons, the live pill or the timeline's LIVE chip */
+/* clip bar (clip mode): a card above the timeline as in the app — the two edges as fields (the one on the line with an
+   accent border), the length and what there is to know, the buttons as capsules. It takes the place of the tabs and
+   the class filters, so it never covers the timeline */
 .nvr-clipbar {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.5rem 0.6rem 0.6rem;
-  border-top: 1px solid var(--line);
+  gap: 12px;
+  padding: 16px;
+  border-radius: 26px;
   background: var(--bg-card);
 }
-.nvr-clipbar__row {
+.nvr-clipbar__edges,
+.nvr-clipbar__actions {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  min-width: 0;
+  gap: 8px;
 }
 .nvr-clipchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 32px;
-  padding: 0 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--nvr-seg-track, var(--bg-subtle));
   color: var(--text);
   font: inherit;
-  font-size: 0.8rem;
-  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: left;
   cursor: pointer;
+  transition: box-shadow 200ms ease;
 }
 .nvr-clipchip__k {
   color: var(--text-dim);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
 }
 .nvr-clipchip--active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.nvr-clipchip--bad,
-.nvr-clipchip--bad .nvr-clipchip__k {
-  border-color: var(--danger);
+.nvr-clipchip--bad .nvr-clipchip__v {
   color: var(--danger);
 }
 .nvr-clipchip:disabled {
@@ -1592,50 +1616,21 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.nvr-clipbar__len {
-  white-space: nowrap;
-}
-.nvr-clipbar__close {
-  margin-left: auto;
-}
-/* the first row never wraps: a time too wide for its chip (12-hour clock, a time zone) puts the time under the key,
-   and one still too wide breaks at its spaces, instead of pushing the close button into a line of its own (0.19.0) */
-.nvr-clipbar__row:first-child {
-  flex-wrap: nowrap;
-}
-.nvr-clipbar__row:first-child > .nvr-clipchip {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  justify-content: center;
-  row-gap: 0;
-  min-width: 0;
-}
-.nvr-clipbar__row:first-child > .nvr-clipchip > .nvr-clipchip__v {
-  white-space: normal;
-  text-align: center;
-}
-/* clip mode hides the date chip: the live pill moves down to its place (else it covers the LIVE chip / a marker) */
-.nvr-cam__right--clip .nvr-vtl .livejump {
-  bottom: 10px;
-}
 .nvr-clipbar__note {
-  font-size: 0.76rem;
-  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   color: var(--text-dim);
-  padding: 0 0.15rem;
-}
-.nvr-clipbar__state {
-  color: var(--text);
-  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
 }
 .nvr-clipbar__bad {
   color: var(--danger);
-  font-weight: 600;
 }
 .nvr-clipbar__prog {
   height: 4px;
   border-radius: 2px;
-  background: var(--bg-subtle);
+  background: var(--nvr-seg-track, var(--bg-subtle));
   overflow: hidden;
 }
 .nvr-clipbar__prog > i {
@@ -1644,20 +1639,29 @@
   background: var(--accent);
   transition: width 300ms ease-out;
 }
+/* three buttons that do not fit side by side take a second row, a label is never cut */
 .nvr-clipbar__actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .nvr-clipbar__actions .nvr-btn {
   flex: 1 1 0;
-  min-width: 0;
-  padding: 0 0.75rem;
+  gap: 8px;
+  min-width: max-content;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 24px;
+  font-size: 17px;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.nvr-clipbar__actions .nvr-btn--ghost {
+  background: var(--nvr-seg-track, var(--bg-subtle));
+  color: var(--text);
 }
 .nvr-clipbar__actions .nvr-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
 .nvr-evrow__img {
@@ -1722,9 +1726,6 @@
     padding: 0.4rem 0.6rem;
     gap: 0.5rem;
   }
-  .nvr-stage-title b {
-    font-size: 0.88rem;
-  }
   .nvr-mute {
     width: 36px;
     height: 36px;
@@ -1752,41 +1753,9 @@
     padding: 0.3rem 0.4rem;
     min-height: 30px;
   }
-  /* clip mode on a phone: the timeline needs the room (the edges are set on it) — a smaller picture, no class filters */
+  /* clip mode on a phone: the timeline needs the room (the edges are set on it) — a smaller picture */
   .nvr-cam__body.nvr-cam__body--clip {
     --stage-maxh: 28vh;
-  }
-  /* … and neither tabs, class filters nor the info bar (the clip bar has its own close button; a smaller picture
-     would crush the info bar's title, the page header names the camera) */
-  .nvr-cam__right--clip .nvr-filters,
-  .nvr-cam__right--clip .nvr-tabs,
-  .nvr-cam__body--clip .nvr-stage-bar {
-    display: none;
-  }
-  .nvr-clipbar {
-    gap: 0.25rem;
-    padding: 0.375rem 0.5rem;
-  }
-  /* touch targets ≥ 44 px (the bar stays around 140 px: chips, two lines of hints, the button row) */
-  .nvr-clipchip,
-  .nvr-clipbar__close {
-    min-height: 44px;
-  }
-  .nvr-clipbar__close {
-    width: 44px;
-    height: 44px;
-  }
-  .nvr-clipbar__note {
-    font-size: 0.74rem;
-    line-height: 1.3;
-  }
-  /* at most two lines (the full text is the title / read out); an error keeps all its lines */
-  .nvr-clipbar__note:not(.nvr-clipbar__note--bad) {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
   }
 }
 
@@ -2015,11 +1984,11 @@
    capsules, the tabs as a segment, the timeline down to the bottom edge (safe area kept). From 900 px: the header row
    above the columns as before, the picture without card frame (radius 18), the timeline column a surface without
    border. Every rule is scoped to [data-nvr-appearance='immersive']: the default page is unchanged
-   (test/ui/immersive-css.test.ts). The timeline keeps its geometry (the code places markers and thumbnails with
-   these offsets).
+   (test/ui/immersive-css.test.ts). The code places the timeline's bars and thumbnails with these
+   offsets.
    Hooks (all optional, fallback = the default look): over the picture --nvr-ctl-bg / -filter / -rim / -shadow / -fg /
-   -text-shadow; floating over the timeline (date chip, zoom) --nvr-float-bg / -filter / -rim / -shadow / -fg /
-   -accent; segment --nvr-seg-track / -lens / -shadow; motion --nvr-ease / --nvr-dur; LIVE --nvr-live-bg / -fg (badge,
+   -text-shadow; floating over the timeline (date chip, zoom) --nvr-float-bg / -filter / -rim / -shadow / -fg;
+   segment --nvr-seg-track / -lens / -shadow; motion --nvr-ease / --nvr-dur; LIVE --nvr-live-bg / -fg (badge,
    live jump, the live line's label) and --nvr-live-shadow (badge, live jump); the gradients' dark end --nvr-shade-top
    (104 px under the header, fading down) and --nvr-shade-bottom (120 px under the controls, full from half way). Meant
    for dark tokens: the host scopes its theme dark on this page. The header's name and time sit on the top gradient,
@@ -2044,7 +2013,7 @@
 }
 /* the 1-px rim of a floating capsule (a gradient, masked to the edge) */
 .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-pill-ctl, .nvr-mute)::before,
-.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-datechip, .nvr-vtl .tool, .nvr-clipbar)::before {
+.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-datechip, .livejump, .nvr-vtl .tool)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -2058,7 +2027,7 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
-.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-datechip, .nvr-vtl .tool, .nvr-clipbar)::before {
+.nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-datechip, .livejump, .nvr-vtl .tool)::before {
   background: var(--nvr-float-rim, transparent);
 }
 
@@ -2163,10 +2132,14 @@
   min-width: 44px;
   border-radius: 22px;
   background: transparent;
-  color: var(--text-dim);
+  color: var(--text);
+}
+.nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-actions .nvr-iconbtn > svg {
+  width: 20px;
+  height: 20px;
 }
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-actions .nvr-iconbtn--on {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--accent);
 }
 @media (hover: hover) {
@@ -2270,14 +2243,6 @@
   font-weight: 600;
   color: var(--nvr-float-fg, var(--text));
 }
-/* playing a recording: the chip stays a floating surface, its text takes the accent (fallback: the accent chip) */
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-datechip--rec {
-  background: var(--nvr-float-bg, var(--accent));
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-datechip--rec > button,
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-datechip--rec .nvr-datechip__lbl {
-  color: var(--nvr-float-accent, var(--on-accent));
-}
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .tool {
   position: relative;
   width: 36px;
@@ -2293,26 +2258,38 @@
 .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .vtl-zoom {
   gap: 8px;
 }
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .livejump {
-  bottom: 62px;
-  height: 36px;
-  padding: 0 14px;
+.nvr-cam[data-nvr-appearance='immersive'] .livejump {
+  height: 44px;
+  padding: 0 16px;
   border: 0;
-  background: var(--nvr-live-bg, var(--danger));
-  color: var(--nvr-live-fg, var(--on-accent));
-  box-shadow: var(--nvr-live-shadow, var(--shadow-elevated));
+  border-radius: 22px;
+  background: var(--nvr-float-bg, var(--bg-card));
+  -webkit-backdrop-filter: var(--nvr-float-filter, none);
+  backdrop-filter: var(--nvr-float-filter, none);
+  box-shadow: var(--nvr-float-shadow, var(--shadow-elevated));
+  color: var(--nvr-float-fg, var(--text));
   font-size: 15px;
-  letter-spacing: normal;
 }
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right--clip .nvr-vtl .livejump {
-  bottom: 10px;
+.nvr-cam[data-nvr-appearance='immersive'] .livejump i {
+  background: var(--nvr-live-dot, var(--danger));
+}
+.nvr-cam[data-nvr-appearance='immersive'] .livejump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* the zoom buttons stand above it (beside an open clip only two cards have the date and the way back to live) */
+.nvr-cam[data-nvr-appearance='immersive']
+  :is(.nvr-cam__right:not(.nvr-cam__right--clip), .nvr-cam__right--both)
+  .nvr-vtl
+  .vtl-zoom {
+  bottom: 62px;
 }
 @media (hover: hover) {
-  /* a tint of the glyph colour; the text keeps its colour (recording: the accent text on the chip) */
+  /* a tint of the glyph colour; the text keeps its colour */
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-datechip > button:hover:not(:disabled) {
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .tool:hover {
+  .nvr-cam[data-nvr-appearance='immersive'] :is(.livejump, .nvr-vtl .tool):hover {
     background:
       linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0), var(--nvr-float-bg, var(--bg-card));
     color: var(--nvr-float-fg, var(--text));
@@ -2328,148 +2305,8 @@
   border-radius: 12px;
 }
 
-/* ---- clip bar: a floating card under the timeline (0.19.0) — the edges a segment (the key over the time, the lens
-   under the edge that follows the line), the close button a round button, the length and hints a caption line, the
-   buttons capsules ---- */
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar {
-  position: relative;
-  gap: 8px;
-  margin: 0 8px 8px;
-  padding: 10px;
-  border-top: 0;
-  border-radius: 26px;
-  background: var(--nvr-float-bg, var(--bg-card));
-  -webkit-backdrop-filter: var(--nvr-float-filter, none);
-  backdrop-filter: var(--nvr-float-filter, none);
-  box-shadow: var(--nvr-float-shadow, var(--shadow-elevated));
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__row {
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 3px;
-  border-radius: 24px;
-  background: var(--nvr-seg-track, var(--bg-subtle));
-}
-/* the lens under the active edge: it slides from one edge to the other (`data-was` = the edge before) and appears
-   and goes where it is (no edge before: it fades in at its edge; no edge after: it fades out there, then waits under
-   "From") */
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  box-sizing: border-box;
-  width: calc(50% - 3px);
-  border-radius: 21px;
-  background: var(--nvr-seg-lens, var(--bg-card));
-  box-shadow: var(--nvr-seg-shadow, var(--shadow-card));
-  opacity: 0;
-  transition:
-    opacity 200ms ease,
-    translate 0s 200ms;
-  pointer-events: none;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges[data-edge]::before {
-  opacity: 1;
-  transition: opacity 200ms ease;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges[data-edge][data-was]::before {
-  transition:
-    translate var(--nvr-dur, 250ms) var(--nvr-ease, ease-out),
-    opacity 200ms ease;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges[data-edge='to']::before {
-  translate: 100% 0;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0;
-  min-width: 0;
-  min-height: 48px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 21px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip__k {
-  color: var(--text-dim);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16px;
-}
-/* a time too wide for its half breaks at its spaces ("PM", the zone during the repeated hour on a line of its own) */
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip__v {
-  max-width: 100%;
-  white-space: normal;
-  text-align: center;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip--bad,
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip--bad .nvr-clipchip__k {
-  color: var(--danger);
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__close {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  margin-left: 0;
-  border-radius: 22px;
-  background: var(--nvr-seg-track, var(--bg-subtle));
-  color: var(--text-dim);
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__note {
-  padding: 0 6px;
-  color: var(--text-dim);
-  font-size: 13px;
-  line-height: 18px;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__prog {
-  margin: 0 6px;
-  background: var(--nvr-seg-track, var(--bg-subtle));
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__actions .nvr-btn {
-  gap: 8px;
-  height: 50px;
-  min-height: 50px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 25px;
-  font-size: 17px;
-  font-weight: 600;
-}
-.nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__actions .nvr-btn--ghost {
-  background: var(--nvr-seg-track, var(--bg-subtle));
-  color: var(--text);
-}
-@media (hover: hover) {
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__close:hover {
-    background:
-      linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0), var(--nvr-seg-track, var(--bg-subtle));
-    color: var(--text);
-  }
-}
-
 /* ---- phones: picture edge to edge, header over it, no cards ---- */
-@media (max-width: 899px) {
+@media (max-width: 699px), (max-width: 899px) and (orientation: landscape) {
   .nvr-cam[data-nvr-appearance='immersive'] {
     gap: 0;
   }
@@ -2536,8 +2373,12 @@
     text-shadow: var(--nvr-ctl-text-shadow, 0 1px 2px color-mix(in srgb, black 45%, transparent));
   }
   .nvr-cam[data-nvr-appearance='immersive'] > .nvr-cam__head .nvr-cam__badge--time {
+    padding: 0 8px;
+    border-radius: 8px;
+    background: color-mix(in srgb, black 55%, transparent);
     color: var(--nvr-ctl-fg, white);
-    text-shadow: var(--nvr-ctl-text-shadow, 0 1px 2px color-mix(in srgb, black 45%, transparent));
+    font-size: 13px;
+    line-height: 22px;
   }
   .nvr-cam[data-nvr-appearance='immersive'] > .nvr-cam__head .nvr-cam__actions {
     grid-column: 3;
@@ -2555,9 +2396,8 @@
     background: linear-gradient(var(--nvr-shade-top, color-mix(in srgb, black 70%, transparent)), transparent);
   }
   /* the page owns the screen (the host hides its bars): the body is the viewport; on a short screen the picture
-     yields first (down to 12rem), so its bar, the tabs, the filters and the timeline keep ~15rem — in clip mode the
-     clip bar and the timeline ~22rem, the picture yields down to the default's 28vh (it stays edge to edge on a phone,
-     the sound button where it always is) */
+     yields first (down to 12rem), so its bar, the tabs, the filters and the timeline keep ~15rem — in clip mode its
+     bar, the clip bar and the timeline ~25rem, the picture yields down to the default's 28vh */
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__body {
     gap: 0;
     height: 100dvh;
@@ -2567,7 +2407,7 @@
     --stage-maxh: max(12rem, min(46vh, 100dvh - 15rem));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__body.nvr-cam__body--clip {
-    --stage-maxh: max(28vh, min(46vh, 100dvh - 22rem));
+    --stage-maxh: max(28vh, min(46vh, 100dvh - 25rem));
   }
   /* the picture's card is sticky. It cannot move (it is its column's only child, the column is as tall as the card),
      so the layout stays as it is. WebKit (iOS 26, from its source) takes a fixed or sticky box at the top edge of the
@@ -2585,10 +2425,6 @@
     box-shadow: none;
     background: transparent;
   }
-  /* the name is in the header over the picture; the bar keeps the state */
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-title b {
-    display: none;
-  }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right {
     border: 0;
     border-radius: 0;
@@ -2598,23 +2434,12 @@
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-evlist__day {
     background: var(--bg);
   }
-  /* the markers' ring is the page ground (the column has no surface here) */
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .vev:not(.vev--minor) {
-    box-shadow: 0 0 0 2px var(--bg);
-  }
   /* the last row ends above the date chip (44 px at 10 px from the bottom) */
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-evlist {
     padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
   }
-  /* the clip bar floats above the bottom inset; the times larger on the full width (the desktop column keeps 15 px,
-     so "05:23:45 PM" fits a half) */
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar {
-    margin: 0 calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))
-      calc(8px + env(safe-area-inset-left, 0px));
-  }
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip {
-    font-size: 17px;
-    line-height: 22px;
+    margin: 8px calc(12px + env(safe-area-inset-right, 0px)) 8px calc(12px + env(safe-area-inset-left, 0px));
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-pipnote {
     margin: 0 12px 8px;
@@ -2623,22 +2448,22 @@
     left: calc(10px + env(safe-area-inset-left, 0px));
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .vtl-zoom {
-    right: calc(8px + env(safe-area-inset-right, 0px));
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  }
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-vtl .livejump {
-    left: calc(10px + env(safe-area-inset-left, 0px));
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right:not(.nvr-cam__right--clip) .nvr-vtl .vtl-zoom {
+    right: calc(126px + env(safe-area-inset-right, 0px));
     bottom: calc(62px + env(safe-area-inset-bottom, 0px));
   }
-  /* clip mode: the clip bar under the timeline keeps the bottom inset */
+  .nvr-cam[data-nvr-appearance='immersive'] .livejump {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right--clip .nvr-vtl .vtl-zoom {
-    bottom: 10px;
+    right: calc(126px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* ---- from 900 px: header row above the columns, picture without card frame ---- */
-@media (min-width: 900px) {
+/* ---- from 900 px and on an upright tablet: header row above, picture without card frame ---- */
+@media (min-width: 900px), (min-width: 700px) and (orientation: portrait) {
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-card {
     overflow: visible;
     border: 0;
@@ -2646,28 +2471,114 @@
     background: transparent;
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage {
-    border-radius: 18px;
+    border-radius: 20px;
   }
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right {
     border: 0;
-    border-radius: 18px;
+    border-radius: 26px;
     box-shadow: none;
+  }
+}
+
+/* ---- an upright tablet (CameraPage UPRIGHT_TABLET): the picture on top, below it timeline and events side by side ---- */
+@media (min-width: 700px) and (orientation: portrait) {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__body {
+    --stage-maxh: 50dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    /* what the host's own rows above and below the page take (--nvr-host-rows) */
+    height: calc(100dvh - var(--nvr-host-rows, 160px));
+    min-height: 44rem;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__left {
+    flex: none;
+    align-self: stretch;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-card {
+    width: 100%;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage {
+    width: min(100%, calc(var(--stage-maxh) * var(--stage-ar, 16 / 9)));
+    margin: 0 auto;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-cam__right {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-filters {
+    padding: 4px 0 12px;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-panes {
+    gap: 12px;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-pane {
+    overflow: hidden;
+    border-radius: 26px;
+    background: var(--bg-card);
+  }
+  /* back to live belongs to the timeline, the left card */
+  .nvr-cam[data-nvr-appearance='immersive'] .livejump {
+    right: calc(50% + 16px);
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar {
+    margin: 4px 0 12px;
+  }
+}
+/* below 900 px the host hides its bars on this page: the page keeps the distance to the edges itself */
+@media (min-width: 700px) and (max-width: 899px) and (orientation: portrait) {
+  .nvr-cam[data-nvr-appearance='immersive'] {
+    --nvr-host-rows: calc(84px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ---- a phone across: only the picture (and the header on it) ---- */
+@media (orientation: landscape) and (max-height: 500px) and (hover: none) {
+  .nvr-cam[data-nvr-appearance='immersive'] > .nvr-cam__head {
+    position: fixed;
+    z-index: 61;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-card {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: auto;
+    background: black;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage-wrap,
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-stage__video {
+    object-fit: contain;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-stage-bar, .nvr-cam__right) {
+    display: none;
   }
 }
 
 /* reduced motion: no sliding lens — the chosen tab's (the active edge's) own fill fades over in 200 ms */
 @media (prefers-reduced-motion: reduce) {
-  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs, .nvr-clipbar__edges)::before {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs::before {
     display: none;
   }
-  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs button, .nvr-clipbar__edges .nvr-clipchip) {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs button {
     transition:
       background-color 200ms ease,
       box-shadow 200ms ease,
       color 200ms ease;
   }
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs button.nvr-tabs__tab--active,
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip--active {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs button.nvr-tabs__tab--active {
     background-color: var(--nvr-seg-lens, var(--bg-card));
     box-shadow: var(--nvr-seg-shadow, var(--shadow-card));
   }
@@ -2675,25 +2586,28 @@
 /* forced colours: the floating surfaces and the lens keep an edge (their fills are dropped) */
 @media (forced-colors: active) {
   .nvr-cam[data-nvr-appearance='immersive']
-    :is(.nvr-pill-ctl, .nvr-mute, .nvr-datechip, .nvr-vtl .tool, .nvr-vtl .livejump, .nvr-clipbar) {
+    :is(.nvr-pill-ctl, .nvr-mute, .nvr-datechip, .nvr-vtl .tool, .livejump, .nvr-clipbar) {
     border: 1px solid CanvasText;
   }
-  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs, .nvr-clipbar__edges, .nvr-clipbar__close),
+  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs, .nvr-clipchip),
   .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__actions .nvr-btn {
     border: 1px solid CanvasText;
   }
-  .nvr-cam[data-nvr-appearance='immersive'] :is(.nvr-tabs, .nvr-clipbar__edges)::before {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipchip--active {
+    border: 2px solid Highlight;
+  }
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs::before {
     border: 2px solid Highlight;
   }
 }
-@media (forced-colors: active) and (max-width: 899px) {
+@media (forced-colors: active) and (max-width: 699px),
+  (forced-colors: active) and (max-width: 899px) and (orientation: landscape) {
   .nvr-cam[data-nvr-appearance='immersive'] > .nvr-cam__head .nvr-iconbtn {
     border: 1px solid CanvasText;
   }
 }
 @media (forced-colors: active) and (prefers-reduced-motion: reduce) {
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs button.nvr-tabs__tab--active,
-  .nvr-cam[data-nvr-appearance='immersive'] .nvr-clipbar__edges .nvr-clipchip--active {
+  .nvr-cam[data-nvr-appearance='immersive'] .nvr-tabs button.nvr-tabs__tab--active {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

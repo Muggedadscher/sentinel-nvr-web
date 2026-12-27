@@ -164,6 +164,8 @@
   "nvr.clip.to": "À",
   "nvr.clip.length": "Durée {d}",
   "nvr.clip.edgeHint": "Faites défiler la chronologie – la ligne fixe la limite",
+  "nvr.clip.pullEnd": "Faites glisser la chronologie jusqu’à la fin du clip",
+  "nvr.clip.pullStart": "Faites glisser la chronologie jusqu’au début du clip",
   "nvr.clip.create": "Créer le clip",
   "nvr.clip.preparing": "Préparation … {pct} %",
   "nvr.clip.loading": "Chargement …",

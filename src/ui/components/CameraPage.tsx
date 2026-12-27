@@ -19,17 +19,17 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  ArrowDownToLine,
   Calendar,
   Camera,
   ChevronLeft,
   ChevronRight,
-  Download,
-  FastForward,
   Maximize2,
   Pause,
   PictureInPicture2,
   Play,
-  Rewind,
+  RotateCcw,
+  RotateCw,
   Volume2,
   VolumeX,
   X,
@@ -38,7 +38,7 @@ import {
   sentinelAddDays as addDays,
   sentinelAtTime as atTime,
   sentinelDayEnd as dayEnd,
-  SENTINEL_EVENT_CLASSES,
+  SENTINEL_CLASS_PRIORITY,
   sentinelClassesOf,
   sentinelEventHidden,
   sentinelDayOf as dayOf,
@@ -55,13 +55,15 @@ import {
 } from '../../api';
 import { PlayerController, rlog, type PlayerState } from '../../player';
 import { isIosHomeScreenApp, outsideAppHref } from '../outside';
+import { useMediaQuery } from '../media';
 import { useSentinelUi } from '../context';
 import { dateChipNav, eventsOnDay, shouldHandleKey, stageStatus, todayRefreshAllowed } from '../camera-logic';
 import { lastTileSnapshot } from '../snapshot-cache';
 import {
+  CLIP_BEGIN_MS,
   CLIP_MAX_MS,
   clampClipRange,
-  clipProposal,
+  clipBegin,
   clipRangeForEvent,
   clipSetEdge,
   type ClipEdge,
@@ -81,6 +83,8 @@ const IDLE: PlayerState = {
   transport: 'none',
   muted: true,
 };
+/** keep in step with ui.css ("an upright tablet") */
+const UPRIGHT_TABLET = '(min-width: 700px) and (orientation: portrait)';
 const todayStart = () => dayOf(Date.now());
 type Days = Record<number, SentinelClipsResponse>;
 
@@ -192,8 +196,10 @@ export function CameraPage(p: CameraPageProps) {
     return () => clearInterval(i);
   }, []);
   const [centerDay, setCenterDay] = useState(todayStart());
-  const [jump, setJump] = useState<{ ts: number; n: number } | null>(null);
+  const [jump, setJump] = useState<{ ts: number; n: number; span?: number; clip?: boolean } | null>(null);
   const [tab, setTab] = useState<'tl' | 'ev'>('tl');
+  /** an upright tablet: timeline and events side by side under the picture, no tabs */
+  const both = useMediaQuery(UPRIGHT_TABLET);
   const [filterOff, setFilterOff] = useState<Record<string, boolean>>({});
   const [ps, setPs] = useState<PlayerState>(IDLE);
   const [loadError, setLoadError] = useState(false);
@@ -234,6 +240,8 @@ export function CameraPage(p: CameraPageProps) {
   clipRef.current = clip;
   const clipEdgeRef = useRef(clipEdge);
   clipEdgeRef.current = clipEdge;
+  // the edge on the line was not moved yet: the bar says how
+  const [clipUntouched, setClipUntouched] = useState(false);
   const lineTs = useRef<number | null>(null); // time under the playhead line as the timeline last reported it
   const gestureAt = useRef(0); // last activity of the running timeline gesture, 0 = none (the today refresh waits for its end)
 
@@ -529,13 +537,15 @@ export function CameraPage(p: CameraPageProps) {
     (ev: SentinelEvent) => {
       const now = Date.now();
       const r = clipRangeForEvent(ev, now);
-      setClip({ ...clampClipRange(r, { now, oldest: oldestRec }), open: r.open });
+      const range = clampClipRange(r, { now, oldest: oldestRec });
+      setClip({ ...range, open: r.open });
       setClipEdge(null);
       setTab('tl');
       const c = ctl.current;
       if (!c) return;
       c.freezeCurrent();
       const start = Math.max(r.from, oldestRec ?? -Infinity);
+      setJump({ ts: start, n: Date.now(), span: range.to - range.from, clip: true });
       c.posterEvent(ev.timestamp, frameServer() ? start : undefined);
       c.playAt(start, {});
     },
@@ -545,33 +555,34 @@ export function CameraPage(p: CameraPageProps) {
     setClip(null);
     setClipEdge(null);
   }, []);
-  /** info-bar button: on = the proposal (the event under the playhead, else ± 30 s, live the last minute), off = close */
+  /** info-bar button: on = the clip begins at the picture, its other edge is on the line to be pulled; off = close */
   const toggleClip = useCallback(() => {
     if (clipRef.current) {
       closeClip();
       return;
     }
     const s = psRef.current;
-    setClip(
-      clipProposal({
-        live: s.live,
-        playhead: s.live ? null : (ctl.current?.currentTs() ?? s.playhead),
-        now: Date.now(),
-        events: visEvents,
-        oldest: oldestRec,
-      }),
-    );
-    setClipEdge(null);
+    const { at, edge } = clipBegin({
+      playhead: s.live ? null : (ctl.current?.currentTs() ?? s.playhead),
+      now: Date.now(),
+      oldest: oldestRec,
+    });
+    setClip({ from: at, to: at, open: false });
+    setClipEdge(edge);
+    setClipUntouched(true);
     setTab('tl');
-  }, [closeClip, visEvents, oldestRec]);
-  /** a chip was tapped: that edge goes onto the playhead line (the view jumps there, the video too) and follows the
-   *  line while the user scrolls; null = no edge active */
+    setJump({ ts: at, n: Date.now(), span: CLIP_BEGIN_MS, clip: true });
+    lineTs.current = at;
+  }, [closeClip, oldestRec]);
+  /** a field was tapped: that edge goes onto the playhead line (the view jumps there, the video too) and follows the
+   *  line while the user scrolls, until the other one is tapped; null = no edge active (the clip is being made) */
   const activateEdge = useCallback((e: ClipEdge | null) => {
     setClipEdge(e);
     const r = clipRef.current;
     if (!e || !r) return;
+    setClipUntouched(true);
     const ts = e === 'from' ? r.from : r.to;
-    setJump({ ts, n: Date.now() });
+    setJump({ ts, n: Date.now(), clip: true });
     lineTs.current = ts;
     const c = ctl.current;
     // an edge in the last seconds (or above LIVE) only moves the view — playing there would mean live
@@ -582,10 +593,12 @@ export function CameraPage(p: CameraPageProps) {
   }, []);
   /** the user scrolled: the active edge follows the line (and takes over the other's role when it passes it) */
   const onUserCenter = useCallback((ts: number) => {
+    const still = ts === lineTs.current;
     lineTs.current = ts;
     const e = clipEdgeRef.current,
       r = clipRef.current;
-    if (!e || !r) return;
+    if (!e || !r || still) return;
+    setClipUntouched(false);
     const n = clipSetEdge(r, e, ts);
     setClip({ ...n.range, open: false });
     if (n.edge !== e) setClipEdge(n.edge);
@@ -601,6 +614,7 @@ export function CameraPage(p: CameraPageProps) {
         ? Date.now()
         : (ctl.current?.currentTs() ?? lineTs.current);
     if (ts == null) return;
+    setClipUntouched(false);
     const n = clipSetEdge(r, e, ts);
     setClip({ ...n.range, open: false });
     if (clipEdgeRef.current) setClipEdge(n.edge);
@@ -637,7 +651,7 @@ export function CameraPage(p: CameraPageProps) {
     [],
   );
 
-  // keyboard: space play/pause, ←/→ ±10 s (shift ±60), n/p events, l live
+  // keyboard: space play/pause, ←/→ ±15 s like the buttons (shift ±60), n/p events, l live
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (dt || !shouldHandleKey(e)) return;
@@ -654,9 +668,10 @@ export function CameraPage(p: CameraPageProps) {
         c.togglePlayPause();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        const ts = c.currentTs();
-        if (ts == null) return;
-        c.playAt(ts + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 10) * 1000, {});
+        const on = e.key === 'ArrowRight';
+        // like the buttons: there is nothing after live
+        if (on && psRef.current.live) return;
+        c.skip((on ? 1 : -1) * (e.shiftKey ? 60 : 15) * 1000);
       } else if (e.key === 'n') jumpEvent(1);
       else if (e.key === 'p') jumpEvent(-1);
       else if (e.key === 'l' || e.key === 'L') goLive();
@@ -672,6 +687,7 @@ export function CameraPage(p: CameraPageProps) {
   const cors = p.crossOrigin ? 'anonymous' : undefined;
   // playback position for the host's links (state is re-emitted on every timeupdate, ~4×/s); live = no position
   const at = !ps.live && ps.playhead != null ? ps.playhead : undefined;
+  const eventsTitle = t('nvr.tab.events') + (dayCount ? ` (${dayCount})` : '');
   const header = typeof p.header === 'function' ? p.header(at, { live: ps.live }) : p.header;
   const externalUrl = typeof p.externalUrl === 'function' ? p.externalUrl(at) : p.externalUrl;
 
@@ -704,7 +720,10 @@ export function CameraPage(p: CameraPageProps) {
                     aria-label={t('nvr.player.back15')}
                     onClick={() => ctl.current?.skip(-15000)}
                   >
-                    <Rewind size={18} />
+                    <span className="nvr-skip">
+                      <RotateCcw size={26} strokeWidth={1.75} />
+                      <b className="nvr-data">15</b>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -722,7 +741,10 @@ export function CameraPage(p: CameraPageProps) {
                     disabled={ps.live}
                     onClick={() => ctl.current?.skip(15000)}
                   >
-                    <FastForward size={18} />
+                    <span className="nvr-skip">
+                      <RotateCw size={26} strokeWidth={1.75} />
+                      <b className="nvr-data">15</b>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -739,7 +761,6 @@ export function CameraPage(p: CameraPageProps) {
             <div className="nvr-stage-bar">
               <span className={'nvr-statusdot' + (ps.live ? ' nvr-statusdot--live' : '')} aria-hidden="true" />
               <span className="nvr-stage-title">
-                <b>{name}</b>
                 <small>{statusText}</small>
               </span>
               <span className="nvr-stage-actions">
@@ -760,7 +781,7 @@ export function CameraPage(p: CameraPageProps) {
                     aria-pressed={!!clip}
                     onClick={toggleClip}
                   >
-                    <Download size={16} />
+                    <ArrowDownToLine size={16} />
                   </button>
                 )}
                 <button type="button" className="nvr-iconbtn" aria-label={t('nvr.player.pip')} onClick={onPip}>
@@ -805,77 +826,12 @@ export function CameraPage(p: CameraPageProps) {
           </div>
         </div>
 
-        <aside className={'nvr-card nvr-cam__right' + (clip ? ' nvr-cam__right--clip' : '')}>
-          {/* the chosen tab for the segment's lens */}
-          <div className="nvr-tabs" role="tablist" data-active={tab}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'tl'}
-              className={tab === 'tl' ? 'nvr-tabs__tab--active' : ''}
-              onClick={() => setTab('tl')}
-            >
-              {t('nvr.tab.timeline')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'ev'}
-              className={tab === 'ev' ? 'nvr-tabs__tab--active' : ''}
-              onClick={() => setTab('ev')}
-            >
-              {t('nvr.tab.events')}
-              {dayCount ? ` (${dayCount})` : ''}
-            </button>
-          </div>
-          <div className="nvr-filters">
-            {SENTINEL_EVENT_CLASSES.filter((k) => present[k]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={'nvr-fchip' + (filterOff[k] ? ' nvr-fchip--off' : '')}
-                onClick={() => setFilterOff((f) => ({ ...f, [k]: !f[k] }))}
-                title={classLabel(t, k)}
-                aria-pressed={!filterOff[k]}
-              >
-                <ClassBadge cls={k} size={18} />
-                {present[k]}
-              </button>
-            ))}
-          </div>
-          {tab === 'tl' ? (
-            <VerticalTimeline
-              camId={camId}
-              rangeStart={merged.rangeStart}
-              rangeEnd={merged.rangeEnd}
-              clips={merged.clips}
-              events={merged.events}
-              motion={merged.motion}
-              live={ps.live}
-              playhead={() => ctl.current?.currentTs() ?? null}
-              following={() => !psRef.current.paused && !ctl.current?.scrubSettling()}
-              filterOff={filterOff}
-              onEvent={onTimelineEvent}
-              onSeekTo={seekTo}
-              onGoLive={goLive}
-              scrub={scrub}
-              onCenter={onCenter}
-              jump={jump}
-              clip={
-                clip ? { from: clip.from, to: clip.to, edge: clipEdge, bad: clip.to - clip.from > CLIP_MAX_MS } : null
-              }
-              hold={!!clip && !!clipEdge}
-              onUserCenter={onUserCenter}
-            />
-          ) : (
-            <EventList
-              camId={camId}
-              events={merged.events}
-              filterOff={filterOff}
-              onPick={playEvent}
-              onClip={canExport ? clipEvent : undefined}
-            />
-          )}
+        <aside
+          className={
+            'nvr-card nvr-cam__right' + (clip ? ' nvr-cam__right--clip' : '') + (both ? ' nvr-cam__right--both' : '')
+          }
+        >
+          {/* clip mode: the bar takes the place of what chooses events (as in the app) */}
           {clip && (
             <ClipBar
               key={camId}
@@ -883,13 +839,98 @@ export function CameraPage(p: CameraPageProps) {
               range={clip}
               open={clip.open}
               edge={clipEdge}
+              untouched={clipUntouched}
               clips={merged.clips}
               onEdge={activateEdge}
               onClose={closeClip}
             />
           )}
+          {!clip && !both && (
+            // `data-active`: the chosen tab for the segment's lens
+            <div className="nvr-tabs" role="tablist" data-active={tab}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'tl'}
+                className={tab === 'tl' ? 'nvr-tabs__tab--active' : ''}
+                onClick={() => setTab('tl')}
+              >
+                {t('nvr.tab.timeline')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'ev'}
+                className={tab === 'ev' ? 'nvr-tabs__tab--active' : ''}
+                onClick={() => setTab('ev')}
+              >
+                {eventsTitle}
+              </button>
+            </div>
+          )}
           {!clip && (
-            <div className={'nvr-datechip' + (ps.live ? '' : ' nvr-datechip--rec')}>
+            <div className="nvr-filters">
+              {SENTINEL_CLASS_PRIORITY.filter((k) => present[k]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={'nvr-fchip' + (filterOff[k] ? ' nvr-fchip--off' : '')}
+                  onClick={() => setFilterOff((f) => ({ ...f, [k]: !f[k] }))}
+                  title={classLabel(t, k)}
+                  aria-pressed={!filterOff[k]}
+                >
+                  <ClassBadge cls={k} size={18} />
+                  {present[k]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="nvr-panes">
+            {(both || tab === 'tl') && (
+              <div className="nvr-pane">
+                <VerticalTimeline
+                  camId={camId}
+                  rangeStart={merged.rangeStart}
+                  rangeEnd={merged.rangeEnd}
+                  clips={merged.clips}
+                  events={merged.events}
+                  motion={merged.motion}
+                  live={ps.live}
+                  playhead={() => ctl.current?.currentTs() ?? null}
+                  following={() => !psRef.current.paused && !ctl.current?.scrubSettling()}
+                  filterOff={filterOff}
+                  onEvent={onTimelineEvent}
+                  onSeekTo={seekTo}
+                  onGoLive={goLive}
+                  scrub={scrub}
+                  onCenter={onCenter}
+                  jump={jump}
+                  clip={
+                    clip
+                      ? { from: clip.from, to: clip.to, edge: clipEdge, bad: clip.to - clip.from > CLIP_MAX_MS }
+                      : null
+                  }
+                  hold={!!clip && !!clipEdge}
+                  onUserCenter={onUserCenter}
+                />
+              </div>
+            )}
+            {(both || tab === 'ev') && (
+              <div className="nvr-pane">
+                {both && <h2 className="nvr-pane__title">{eventsTitle}</h2>}
+                <EventList
+                  camId={camId}
+                  events={merged.events}
+                  filterOff={filterOff}
+                  onPick={playEvent}
+                  onClip={canExport ? clipEvent : undefined}
+                  toDay={jump?.clip ? null : jump}
+                />
+              </div>
+            )}
+          </div>
+          {(!clip || both) && (
+            <div className="nvr-datechip">
               <button
                 type="button"
                 onClick={() => goToDay(addDays(centerDay, -1)).catch(() => setLoadError(true))}
@@ -916,6 +957,12 @@ export function CameraPage(p: CameraPageProps) {
                 <ChevronRight size={14} />
               </button>
             </div>
+          )}
+          {(!clip || both) && !ps.live && (
+            <button type="button" className="livejump" onClick={goLive}>
+              <i />
+              {t('nvr.cameras.live')}
+            </button>
           )}
         </aside>
       </div>

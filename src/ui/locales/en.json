@@ -164,6 +164,8 @@
   "nvr.clip.to": "To",
   "nvr.clip.length": "Length {d}",
   "nvr.clip.edgeHint": "Move the timeline – the line sets the edge",
+  "nvr.clip.pullEnd": "Pull the timeline to where the clip should end",
+  "nvr.clip.pullStart": "Pull the timeline to where the clip should start",
   "nvr.clip.create": "Create clip",
   "nvr.clip.preparing": "Preparing … {pct} %",
   "nvr.clip.loading": "Loading …",

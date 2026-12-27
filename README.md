@@ -46,6 +46,7 @@ on older servers, but only get their full behaviour with the matching plugin ver
 | 0.22.x | any (client only) | Glas: the settings section (`AppearanceSection`) as HAPulse's settings list, the choices as the Glas segment (`GlassSegment`, `.nvr-gl-seg`); "Auto" for the automatic language in every locale. 0.22.1: camera tiles change their snapshot without a flash (the next one loads under the shown one, `SnapshotImage`). 0.22.2: a new recorded session starts at the position asked for (the clock stands until the first frame; a first picture more than 1 s late jumps back to the start with `relay-seek` + `mark`, servers without markers lift the still by timer). |
 | 0.23.x | any (client only) | Klassisch removed: every part is Glas (`CameraPage` immersive, `Hero` the status board, `AppearanceSection` without style row and theme cards); the old props are ignored. 0.23.1: the signaling `options` message is sent again every 2 s (at most 4 times) until the server answers; older plugins could lose the first one and the session waited for the 12-s connect timeout. |
 | 0.24.x | plugin with `features: ["ring"]` for doorbell events (older plugins send none; older packages show a `ring` event as `motion`) | event class `ring`: the doorbell was pressed, bell badge (`--nvr-c-ring`), first in the class order, own filter chip on the camera page, `SentinelEvent.source` `ring`. |
+| 0.25.x | any (client only) | the camera page follows HAPulse's native app: bars on a grey band, two-finger zoom, upright tablet with timeline and events side by side, clip mode begins at the picture with its bar above the timeline, tidier date window. **Host change:** `useDatePicker` returns `{ content, submit }`; optional hook `--nvr-host-rows`. |
 
 Lab note: Scrypted's WebRTC sink re-encodes (1280 px, 15 fps) for clients that are not Windows/macOS/iOS and report a
 screen below 1920 physical pixels, unless the source declares a width ≤ 1280. Plugin ≥ 1.2.0 declares it for recorded
@@ -62,13 +63,14 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
 - **i18n:** components take a `t(key, vars)` + `locale` via `SentinelUiProvider`. `ui`
   ships the `nvr.*` dictionaries (`@sentinel-nvr/web/ui/locales/<code>.json`); hosts merge them.
 - **Camera page:** hosts render `<CameraPage …/>` with `header` (their page header, e.g.
-  `<CameraTitle/>` + actions) and `renderDatePicker` (their modal around `useDatePicker`).
+  `<CameraTitle/>` + actions) and `renderDatePicker` (their modal around `useDatePicker`,
+  which gives the window's `content` and `submit` for the host's confirm button).
   Everything visible inside comes from the package, so both consumers look identical.
   Optional `externalUrl` = this camera outside the app (Sentinel's public entry, no token): offered as "Open in
   Safari" when an iPhone/iPad Home-Screen app refuses Picture-in-Picture.
 - **Immersive camera page** (0.18.0, opt-in): `appearance="immersive"` puts `data-nvr-appearance="immersive"` on
-  `.nvr-cam`; every rule for it is scoped to that attribute, so the default page stays as it is. Below 900 px the page
-  owns the screen: the host hides its own bars and gives the page the viewport (`.nvr-cam__body` is `100dvh`, at least
+  `.nvr-cam`; every rule for it is scoped to that attribute, so the default page stays as it is. Below 900 px (not on an upright
+  tablet) the page owns the screen: the host hides its own bars and gives the page the viewport (`.nvr-cam__body` is `100dvh`, at least
   27rem; on a short screen the picture yields first). The picture runs edge to edge and the header row (`CameraTitle`:
   back, name + badge, host actions) lies over it with a gradient — give icon actions the class `nvr-iconbtn` to get
   the same round button as back. The picture's card is sticky there (0.19.1; it is the only child of its column, so it
@@ -79,21 +81,22 @@ The server keeps its own types; `docs/API.md` in the plugin repository is the co
   than 90 % of the viewport (a square or upright camera on a small phone) keeps the blur. The controls float as
   capsules, the tabs are a segment with a sliding lens (`.nvr-tabs[data-active]`, only on this page), the timeline
   reaches the bottom edge (safe areas kept). From 900 px the header stays above the columns, the
-  picture has no card frame. The timeline keeps its geometry. Meant for dark tokens: the host scopes its theme dark
+  picture has no card frame. An upright tablet (700 px and wider,
+  portrait; 0.25.0) keeps the header row, too, and shows timeline and events side by side below the picture; it fills
+  the viewport less `--nvr-host-rows` (the host's own rows above and below the page, default 160 px). A phone across
+  shows only the picture. Meant for dark tokens: the host scopes its theme dark
   on the page (the package re-derives its own `--nvr-*` colours there). Hooks, all optional (fallback = the default
   look): over the picture `--nvr-ctl-bg`, `-filter`, `-rim` (1-px edge, may be a gradient), `-shadow`, `-fg`,
   `-text-shadow`; over the timeline (date chip, zoom) `--nvr-float-bg`, `-filter`,
-  `-rim`, `-shadow`, `-fg`, `-accent` (the chip's text while a recording plays); segment `--nvr-seg-track`, `-lens`,
+  `-rim`, `-shadow`, `-fg`; segment `--nvr-seg-track`, `-lens`,
   `-shadow`; LIVE badge, live jump and the live line's label `--nvr-live-bg`, `-fg` (badge and live jump also
   `--nvr-live-shadow`); the gradients' dark end `--nvr-shade-top` (under the header, default black 70 %) and
   `--nvr-shade-bottom` (under the controls, default black 35 %; on devices with a hovering pointer it shows with the
   controls); the lens' motion `--nvr-ease`, `--nvr-dur` (with reduced motion the chosen tab's fill fades over in 200
   ms instead). The name and time in the header lie on the top gradient, which is dark in every theme: without
   `--nvr-ctl-fg` they are white. `header` as a function gets `(at, { live })`; pass both to `CameraTitle` (`live`, `at`) for the LIVE
-  badge or the picture's time next to the name. Clip mode (0.19.0): the clip bar floats as a card on the date chip's
-  surface hooks (`--nvr-float-bg`, `-filter`, `-shadow`, `-rim`; its text stays in `--text`/`--text-dim`, so that
-  surface must carry them), its edges are a segment with the `--nvr-seg-*` hooks (`.nvr-clipbar__edges[data-edge]`,
-  `data-was` = the edge before).
+  badge or the picture's time next to the name. Clip mode (0.25.0): the clip bar takes the
+  place of the tabs and filters above the timeline, in the package's card colours; the host has nothing to set.
 
 - **Glas** (0.21.0, opt-in; HAPulse leads the look, the package holds what both apps show): `applyAppearance({ theme,
   mode, accentHue, uiStyle, glassStrength, reduceTransparency })` from `@sentinel-nvr/web/glas` applies the classic theme
