@@ -4,6 +4,20 @@ Every published version has a git tag `v<version>` (v0.6.0–v0.9.0 were tagged 
 rebuilt from the tagged commit and is byte-identical to the npm tarball). Server features some versions rely on
 are listed in the README compatibility table.
 
+## 0.26.0 — 2026-12-27
+
+- A jump inside the running recording (an event, a group of them, ±15 s, a date, a clip's edge) runs fast to its place
+  instead of cutting to it, like in HAPulse's native app: the same server steering as scrubbing the timeline
+  (`api/relay-target`), silent on the way, without a still picture over it. The server covers the way in about 0.4 s ×
+  ln(way / 1.5 s). More than an hour away, from live, and while a session is still starting it cuts as before. The
+  timeline waits until the picture has arrived; moving it takes over, a mere touch does not. No server change needed.
+- ±15 s, the next event, pause, a hidden tab and a rebuilt session go on from the place the video is on its way to
+  (`PlayerController.aimTs()`), so quick presses add up.
+- Next and previous event (keys n and p) count from the event chosen last while the video is still before it. Playback
+  starts a little before an event happens, so pressing n again right away chose the same event once more.
+- The picture on a small upright tablet (about 600 px wide) reaches both edges: it may be 47 % of the height (before 46 %),
+  which left 5 px black at each side of a 4:3 camera.
+
 ## 0.25.0 — 2026-12-27
 
 The camera page follows HAPulse's native app.

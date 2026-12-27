@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SENTINEL_DAY_MS as DAY } from '../../src/api';
 import {
   dateChipNav,
+  eventPlace,
   eventsOnDay,
   GESTURE_STALE_MS,
   stageStatus,
@@ -81,5 +82,18 @@ describe('eventsOnDay', () => {
     // in zones with DST the second event (00:30 + 24.5 h) is still on the 25th only if that day has 25 hours
     const long = day(2026, 10, 26) - d > DAY;
     expect(eventsOnDay(evs, d)).toBe(long ? 2 : 1);
+  });
+});
+
+describe('eventPlace (next/previous event)', () => {
+  const chosen = { ts: 100_000, start: 98_000 };
+  it('counts from the chosen event until the video has reached it', () => {
+    expect(eventPlace(98_000, chosen)).toBe(100_000);
+    expect(eventPlace(94_000, chosen)).toBe(100_000); // begins at the keyframe before
+    expect(eventPlace(100_500, chosen)).toBe(100_500);
+  });
+  it('counts from the place on screen anywhere else', () => {
+    expect(eventPlace(83_000, chosen)).toBe(83_000); // −15 s since
+    expect(eventPlace(98_000, null)).toBe(98_000);
   });
 });

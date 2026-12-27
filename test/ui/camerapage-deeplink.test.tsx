@@ -14,7 +14,6 @@ const playAt = vi.fn();
 const goLive = vi.fn();
 const posterEvent = vi.fn();
 const posterFromSnapshot = vi.fn();
-const freezeCurrent = vi.fn();
 const setClips = vi.fn();
 vi.mock('../../src/player', () => ({
   PlayerController: class {
@@ -34,12 +33,17 @@ vi.mock('../../src/player', () => ({
     goLive = goLive;
     posterEvent = posterEvent;
     posterFromSnapshot = posterFromSnapshot;
-    freezeCurrent = freezeCurrent;
     openMark() {
       /* telemetry */
     }
     currentTs() {
       return null;
+    }
+    aimTs() {
+      return playAt.mock.lastCall?.[0] ?? null;
+    }
+    clipIndexFor() {
+      return 0;
     }
     scrubSettling() {
       return false;
@@ -184,11 +188,69 @@ describe('CameraPage deep link', () => {
     root.unmount();
   });
 
+  it('n pressed twice quickly goes on to the event after next, also right after a deep link', async () => {
+    playAt.mockClear();
+    const ev = new Date().setHours(0, 0, 0, 0) + 1000;
+    const events = [0, 60, 120].map((s, i) => ({
+      id: String(i),
+      timestamp: ev + s * 1000,
+      startTs: ev + s * 1000,
+      type: 'object',
+      classes: ['person'],
+    }));
+    const client = {
+      corsMedia: true,
+      url: (p: string) => p,
+      getJson: () =>
+        Promise.resolve({ clips: [{ id: 'c', startTime: ev - 30000, duration: 3600e3 }], events, motion: [] }),
+      eventThumbUrl: () => '',
+      snapshotUrl: () => '',
+      segmentThumbUrl: () => '',
+    } as any;
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    const root = createRoot(div);
+    await act(async () => {
+      root.render(
+        <SentinelUiProvider
+          value={{
+            client,
+            t: (k: string) => k,
+            locale: 'de-DE',
+            nav: {
+              openCamera: () => {
+                /* */
+              },
+            },
+          }}
+        >
+          <CameraPage
+            camId="33"
+            name="Cam"
+            startAt={ev - 2000}
+            posterTs={ev}
+            storagePrefix="t-"
+            brand="test"
+            renderDatePicker={() => null}
+          />
+        </SentinelUiProvider>,
+      );
+    });
+    const press = (key: string) =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+    await press('n');
+    await press('n');
+    await press('p');
+    expect(playAt.mock.calls.map((c) => (c[0] - ev) / 1000)).toEqual([-2, 58, 118, 58]);
+    root.unmount();
+  });
+
   it('a time-only link (no event) asks for no event frame — opening and a second jump on the same camera', async () => {
     posterEvent.mockClear();
     playAt.mockClear();
     goLive.mockClear();
-    freezeCurrent.mockClear();
     const today = new Date().setHours(0, 0, 0, 0);
     const at = today + 5 * 3600e3 + 1234; // "Open in Sentinel" during playback: a playhead, no event there
     const client = {
@@ -237,11 +299,14 @@ describe('CameraPage deep link', () => {
     expect(posterEvent).not.toHaveBeenCalled();
     expect(playAt).toHaveBeenCalledWith(at, {});
     expect(goLive).not.toHaveBeenCalled();
-    // back/forward to another time-only entry of the same camera: the current picture is frozen, still no event frame
+    // back/forward to another time-only entry of the same camera: the player decides (run or still), no event frame
     await act(async () => {
       root.render(page(at + 60000));
     });
-    expect(freezeCurrent).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(playAt).toHaveBeenLastCalledWith(at + 60000, {});
     expect(posterEvent).not.toHaveBeenCalled();
     // an event link on the same camera still brings its frame
     await act(async () => {
